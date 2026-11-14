@@ -1,0 +1,162 @@
+# HarnessBench
+
+**Did your agent harness change actually help?**
+
+You changed a retry policy, added a tool, or swapped the context strategy, then reran your eval: 5/10 became 8/10. HarnessBench tells you whether that is a real improvement or noise, what changed between the two configs, and why the worse side failed on each task that flipped, citing the trace event behind each cause.
+
+![Overview: two harnesses, the tasks that differ, and the paired test](docs/overview.png)
+
+It is a small web app that runs in your browser. It never calls a model. You record runs from your own agent, export them as one JSON file, and import that file. Nothing is uploaded anywhere.
+
+## What you get
+
+- **A paired significance test.** Both harnesses ran the same tasks, so only the tasks that flip carry evidence. HarnessBench counts them, runs an exact test, and says *could be chance* until the result holds. It also says how many more flipped tasks, split the same way, it would take.
+- **What changed.** Each harness config is hashed and diffed, so the verdict reads like `loop.retries 0 → 2, tools +run_tests`.
+- **Failure causes that cite the trace.** A cause is named only when a trace event supports it: a tool that errored and never recovered, a run that hit its step limit, or an agent that declared success after a red test run. Otherwise it says **insufficient evidence**.
+- **A grader that trusts outcomes, not claims.** Checks read what your environment observed after the attempt, not what the agent said it did.
+
+![Experiment page: verdict, what changed, metrics, and the task matrix](docs/experiment.png)
+
+## Quick start
+
+Requires Node 22.12 or later.
+
+```bash
+git clone https://github.com/rishabhshukla0912/harnessbench-app.git harnessbench
+cd harnessbench
+npm install
+npm run dev        # http://localhost:3000
+```
+
+The app opens on a sample import: two coding harnesses, four tasks, 1/4 vs 3/4. Two tasks flip, both one way, p = 0.50, so the verdict is *could be chance*. To try your own data, click **Import your runs** and load a runs file (format below).
+
+## Is the difference real?
+
+Every experiment runs the same tasks on each harness, so the comparison is paired. Tasks that pass on both or fail on both say nothing about which harness is better.
+
+- **One attempt per task:** exact McNemar test, a two-sided binomial test on the tasks that flip.
+- **Repeats:** each task's pass rate per harness, then the same sign test over tasks. Repeats are never pooled as if they were new tasks.
+- **More than two harnesses:** each one is compared with the first, the baseline.
+
+Task success also carries a 95% Wilson interval. Even when every flipped task favors one harness, p stays above 0.05 until there are at least **6** of them. That is why small evals usually read *could be chance*, and that is the point.
+
+## Import real runs
+
+Record attempts from your own agent loop and write them to one JSON file. On the Experiments page, **Import JSON** loads it and **Download sample runs** gives a complete example.
+
+```json
+{
+  "kind": "harnessbench-runs",
+  "version": 1,
+  "name": "Retry on 5xx vs no retry",
+  "tasks": [
+    { "id": "refund-window", "name": "Answer the refund-window question",
+      "checks": [{ "type": "tool_called", "tool": "search" }, { "type": "answer_includes", "text": "30 days" }] }
+  ],
+  "harnesses": [
+    { "id": "v1", "name": "No retry", "config": { "retries": 0 } },
+    { "id": "v2", "name": "Retry on 5xx", "config": { "retries": 2 } }
+  ],
+  "runs": [
+    { "task": "refund-window", "harness": "v1", "costUsd": 0.012, "tokens": 4100,
+      "events": [
+        { "id": "c1", "type": "tool_call", "t": 300, "tool": "search", "args": { "q": "refund policy" } },
+        { "parent": "c1", "type": "tool_result", "t": 900, "ok": false, "errorKind": "unavailable", "error": "503" },
+        { "type": "claim", "t": 1200 }
+      ],
+      "outcome": { "answer": "I could not find the policy." } }
+  ]
+}
+```
+
+That fragment shows the shape. A real file needs a run for every task on every harness.
+
+**Tasks** carry their own checks: `tool_called`, `answer_includes`, `tests_passed`, `patch_applied`, `command_finished`, `evidence_cited`, `fact_held`, and `score_passed` (an external scorer's verdict, reported in `outcome.scores`).
+
+**Harnesses** carry whatever config your agent uses, as any JSON. It is hashed and diffed against the baseline.
+
+**Runs** need `task`, `harness`, and `events`. Optional: `trial` (otherwise runs number in file order), `costUsd`, `tokens`, and `durationMs` (defaults to the last event's `t`).
+
+**Events** use the types `model_call`, `tool_call`, `tool_result`, `verification`, `retry`, `claim`, `state`, `error`, `run_start`, and `run_end`, with these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `t` | Milliseconds since the attempt started. |
+| `id`, `parent` | Optional. A result with a `parent` inherits that call's `tool`. |
+| `ok` | `true` or `false` on a call or result. |
+| `errorKind` | `timeout`, `unavailable`, `unknown_tool`, `invalid_args`, `invalid_result`, `budget`, or `step_limit`. |
+| `passed` | On `verification` events, for tests the agent ran itself. |
+| `data` | Extra values to show in the trace. |
+
+**Outcome** is what your environment observed after the attempt: `answer`, `testsPassed` (hidden tests), `patchApplied`, `commandFinished`, `citations`, `factHeld`, `scores`.
+
+### How grading and diagnosis work
+
+- A tool counts as called only when a call or result for it says `ok: true`.
+- A check whose outcome the file does not report fails as *not reported*. Nothing is assumed, and no cause is invented for it.
+- The diagnosis tries rules in order, and each rule cites the events it matched:
+  1. A budget or step-limit stop.
+  2. A cause tied to the failed check: an unknown tool, a failure that never recovered, a missing call, finishing after red tests, finishing with no test run, or green agent tests with red hidden tests.
+  3. Three identical calls.
+  4. Any error that never recovered.
+- When no rule matches, the diagnosis says the evidence is not enough.
+- The importer rejects a file unless every task has the same number of runs on every harness. Otherwise the columns would not be comparable.
+
+## On the command line: flipcount
+
+The same import format, grader, diagnosis, and paired test also ship as a CLI, **flipcount** (separate repo, Apache-2.0). It reads runs files and [Inspect AI](https://inspect.aisi.org.uk/) logs, prints a Markdown or JSON verdict you can post as a PR comment, and can fail CI only on a regression that holds. It also publishes the JSON Schema for the runs format and a zero-dependency Python recorder that writes runs files. A file flipcount converts from Inspect imports here unchanged.
+
+## Simulated demos
+
+So the pages have something to show before you import anything, HarnessBench includes a rule engine that writes traces from harness settings: tools, context strategy, retries, budgets, sandbox, and a small adapter program. Its results are labeled **Simulated** everywhere, with a banner on the experiment page. They show how the pages read. They are not measurements of any agent.
+
+| Study | Harness | Task success | Paired test |
+| --- | --- | --- | --- |
+| Coding agents | Generation-only → Verify-and-repair | 50% → 80% | 3 tasks flip, all one way, p = 0.25. Could be chance. |
+| General tool agents | Chat loop → Retrieval harness | 40% → 80% | 4 tasks flip, all one way, p = 0.13. Could be chance. |
+
+The simulator also powers the **Harnesses**, **Suites**, and **Failure lab** pages: edit a config, save an immutable hashed version, run it against 20 built-in tasks, or inject a tool error, timeout, malformed payload, empty context, or red test.
+
+## Pages
+
+| Page | What it shows |
+| --- | --- |
+| Overview | The latest imported experiment: both pass rates, the tasks that differ, and the paired test. |
+| Experiments | Every comparison, imported or simulated. Each one has the verdict, what changed, metrics, a task matrix, and the failure mix. |
+| Run | One attempt: the trace, the grader's checks, and the events the diagnosis cited. |
+| Harnesses, Suites, Failure lab | The simulator. |
+
+**Export JSON** keeps runs and traces. **Export report** writes a Markdown summary with the paired test. Everything lives in browser storage until you export it.
+
+## Limits
+
+- Imported runs live in browser storage, about 2.5 MB per file.
+- The policy-violation row is hidden for imported runs, because the runs format cannot report violations yet.
+- Paired tests cover pass/fail only. Cost and latency are shown, not tested.
+- There is no shared server storage. That is deliberate until teams need to share results.
+
+## Development
+
+```bash
+npm run dev         # dev server on :3000
+npm test            # node --test, no extra runner
+npm run typecheck
+npm run lint
+npm run build       # production build; `npm run preview` serves it
+```
+
+Built with TanStack Start, React 19, Tailwind CSS 4, zustand, zod, and Recharts. The build uses Nitro, which picks a deploy preset (Vercel, Netlify, Node) from the environment.
+
+```
+src/lib/harness/   the core: import, grader, diagnosis, stats, config diff, simulator
+src/routes/        pages
+src/components/    charts, trace view, harness form
+```
+
+The core in `src/lib/harness/` has no React dependency and is covered by the tests. Start there if you want to change how grading, diagnosis, or the paired test works. [NEXT_STEPS.md](NEXT_STEPS.md) lists what is planned.
+
+Issues and pull requests are welcome.
+
+## License
+
+[Apache-2.0](LICENSE)

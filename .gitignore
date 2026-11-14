@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.output/
+.nitro/
+.vercel/
+.tanstack/
+.env
+.env.*
+.DS_Store
