@@ -13,7 +13,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --no-warnings --test src/lib/harness/*.test.ts",
+    "test": "node --experimental-strip-types --no-warnings --test src/lib/harness/*.test.ts src/lib/verdict/*.test.ts src/cli/*.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

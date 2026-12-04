@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { SAMPLE_RUNS } from "../lib/harness/sample-runs.ts";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const cli = fileURLToPath(new URL("./verdict.ts", import.meta.url));
+
+function run(args: string[], stdin?: string) {
+  const result = spawnSync(
+    process.execPath,
+    ["--experimental-strip-types", "--no-warnings", cli, ...args],
+    { cwd: root, input: stdin, encoding: "utf8" },
+  );
+  return { code: result.status, out: result.stdout, err: result.stderr };
+}
+
+describe("harnessbench-verdict CLI", () => {
+  it("examples/sample-runs.json is the app's sample runs file", () => {
+    assert.deepEqual(
+      JSON.parse(readFileSync(`${root}examples/sample-runs.json`, "utf8")),
+      JSON.parse(JSON.stringify(SAMPLE_RUNS)),
+    );
+  });
+
+  it("grades a runs file and reports the file's harness ids", () => {
+    const { code, out } = run(["examples/sample-runs.json"]);
+    assert.equal(code, 0);
+    const v = JSON.parse(out);
+    assert.equal(v.kind, "harnessbench-verdict");
+    assert.equal(v.baseline, "generate-only");
+    assert.equal(v.comparisons[0].candidate, "test-and-repair");
+    assert.equal(v.comparisons[0].p, 0.5);
+    assert.equal(v.seed, 20261205);
+  });
+
+  it("reads a verdict input from stdin and applies flags", () => {
+    const input = readFileSync(`${root}examples/verdict-input.json`, "utf8");
+    const { code, out } = run(
+      ["-", "--seed", "9", "--resamples", "4000", "--min-relative-gain", "0.1"],
+      input,
+    );
+    assert.equal(code, 0);
+    const v = JSON.parse(out);
+    assert.equal(v.seed, 9);
+    assert.equal(v.resamples, 4000);
+    assert.equal(v.comparisons[0].bar.cleared, false);
+  });
+
+  it("writes Markdown", () => {
+    const { code, out } = run(["examples/verdict-input.json", "--format", "markdown"]);
+    assert.equal(code, 0);
+    assert.match(out, /^## HarnessBench verdict/);
+    assert.match(out, /Could be chance/);
+  });
+
+  it("exits 1 on a significant regression only with --fail-on-regression", () => {
+    const results = [];
+    for (let i = 0; i < 8; i++) {
+      results.push(
+        { task: `t${i}`, harness: "base", passed: true },
+        { task: `t${i}`, harness: "cand", passed: false },
+      );
+    }
+    const input = JSON.stringify({ results });
+    assert.equal(run([], input).code, 0);
+    assert.equal(run(["--fail-on-regression"], input).code, 1);
+  });
+
+  it("exits 2 on bad input or flags", () => {
+    assert.equal(run([], "not json").code, 2);
+    assert.equal(run([], "{}").code, 2);
+    assert.equal(
+      run(
+        ["--resamples", "10"],
+        JSON.stringify({ results: [{ task: "a", harness: "x", passed: true }] }),
+      ).code,
+      2,
+    );
+    assert.equal(run(["--bogus"]).code, 2);
+    assert.equal(run([], JSON.stringify({ kind: "something-else" })).code, 2);
+  });
+});
