@@ -36,11 +36,11 @@ Every experiment runs the same tasks on each harness, so the comparison is paire
 
 - **One attempt per task:** exact McNemar test, a two-sided binomial test on the tasks that flip.
 - **Repeats:** each task's pass rate per harness, then the same sign test over tasks. Repeats are never pooled as if they were new tasks.
-- **More than two harnesses:** each one is compared with the first, the baseline.
+- **More than two harnesses:** each one is compared with the first, the baseline, and the p-values are Holm-adjusted so one lucky comparison does not read as a win.
 
 The verdict covers the tasks in your file. It says nothing about tasks you did not run.
 
-Task success also carries a 95% Wilson interval. Even when every flipped task favors one harness, p stays above 0.05 until there are at least **6** of them. That is why small evals usually read *could be chance*, and that is the point.
+Task success also carries a 95% task-level bootstrap interval: tasks are resampled with their repeats, so repeats never shrink the interval as if they were new tasks. The seed and the number of resamples are recorded in the export. Even when every flipped task favors one harness, p stays above 0.05 until there are at least **6** of them. That is why small evals usually read *could be chance*, and that is the point.
 
 ## Import real runs
 
@@ -103,6 +103,17 @@ That fragment shows the shape. A real file needs a run for every task on every h
   4. Any error that never recovered.
 - When no rule matches, the diagnosis says the evidence is not enough.
 - The importer rejects a file unless every task has the same number of runs on every harness. Otherwise the columns would not be comparable.
+
+## On the command line
+
+The same verdict engine runs as a JSON-in, JSON-out command from a checkout. It reads a runs file (graded the same way the app grades it) or a plain list of pass/fail results, and prints a JSON or Markdown verdict.
+
+```bash
+npm ci
+node --experimental-strip-types src/cli/verdict.ts examples/sample-runs.json --format markdown
+```
+
+[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. Nothing is published to npm yet.
 
 ## Simulated demos
 

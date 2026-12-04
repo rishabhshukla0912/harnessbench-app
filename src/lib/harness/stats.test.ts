@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { parseRunsFile } from "./ingest.ts";
-import { evidenceSentence, experimentInsight, pairedComparison, summarize } from "./metrics.ts";
+import { baselineComparisons, evidenceSentence, experimentInsight, pairedComparison, summarize } from "./metrics.ts";
 import { SAMPLE_RUNS } from "./sample-runs.ts";
 import { seedExperiments } from "./seed.ts";
 import { binomialCdfHalf, minimumDisagreements, moreDisagreementsNeeded, signTestP, wilson } from "./stats.ts";
@@ -94,5 +94,39 @@ describe("paired comparison", () => {
     assert.equal(comparison.method, "sign");
     close(comparison.p, 1);
     assert.match(evidenceSentence(comparison, "A", "B"), /1 task differ/);
+  });
+
+  it("uses a task-level bootstrap interval, not Wilson over pooled attempts", () => {
+    const run = (task: string, harness: string, trial: number, passed: boolean) =>
+      ({ taskId: task, harnessVersionId: harness, trial, evaluation: { passed }, durationMs: 1, costUsd: 0, retries: 0, loop: false, policyViolated: false, diagnosis: null }) as unknown as ExecutionRun;
+    const runs: ExecutionRun[] = [];
+    for (let t = 0; t < 10; t++) for (let r = 0; r < 5; r++) runs.push(run(`t${t}`, "A", r, t < 5));
+    const column = summarize(runs, "A", "A");
+    assert.equal(column.successCi?.tasks, 10);
+    assert.equal(column.successCi?.resamples, 2000);
+    assert.equal(column.successCi?.method, "expanded-percentile");
+    // Five tasks always pass and five never do: 10 clusters, not 50 independent attempts.
+    const pooled = wilson(column.successes, column.attempts);
+    assert.ok(column.successCiHigh - column.successCiLow > pooled.high - pooled.low);
+  });
+
+  it("Holm-adjusts when more than one candidate is compared with the baseline", () => {
+    const run = (task: string, harness: string, passed: boolean) =>
+      ({ taskId: task, harnessVersionId: harness, trial: 0, evaluation: { passed } }) as unknown as ExecutionRun;
+    const runs: ExecutionRun[] = [];
+    for (let t = 0; t < 10; t++) {
+      runs.push(run(`t${t}`, "base", false), run(`t${t}`, "x", t < 7), run(`t${t}`, "y", t < 6));
+    }
+    const experiment = { versionIds: ["base", "x", "y"], runs } as unknown as Parameters<typeof baselineComparisons>[0];
+    const [x, y] = baselineComparisons(experiment);
+    close(x.p, 0.015625);
+    close(y.p, 0.03125);
+    assert.equal(x.adjustment, "holm");
+    close(x.pAdjusted, 0.03125);
+    close(y.pAdjusted, 0.03125);
+    assert.match(evidenceSentence(x, "base", "x"), /Holm-adjusted/);
+    const single = pairedComparison(runs, "base", "y");
+    assert.equal(single.adjustment, "none");
+    assert.equal(single.pAdjusted, single.p);
   });
 });

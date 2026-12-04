@@ -57,6 +57,9 @@ export function experimentBundle(input: {
       successLow: column.successLow,
       successHigh: column.successHigh,
       successCi95: [column.successCiLow, column.successCiHigh],
+      successCiMethod: column.successCi
+        ? { method: `task-level bootstrap, ${column.successCi.method}`, seed: column.successCi.seed, resamples: column.successCi.resamples, tasks: column.successCi.tasks }
+        : null,
       avgCost: column.avgCost,
       avgCostLow: column.avgCostLow,
       avgCostHigh: column.avgCostHigh,
@@ -122,7 +125,7 @@ export function experimentReport(input: {
     "",
     "## Is the difference real?",
     "",
-    "Only tasks where the harnesses disagree count as evidence. Paired test: exact McNemar with one attempt per task, sign test over per-task pass rates with repeats.",
+    "Only tasks where the harnesses disagree count as evidence. Paired test: exact McNemar with one attempt per task, sign test over per-task pass rates with repeats. With more than one candidate, p is Holm-adjusted. Pass-rate intervals are 95% task-level bootstrap intervals (seeded, 2000 resamples), so repeats of a task are never counted as new tasks. The verdict covers these tasks only.",
     "",
     "| Comparison | Tasks that differ | Split | p | Reading |",
     "| --- | --- | --- | --- | --- |",
@@ -131,7 +134,7 @@ export function experimentReport(input: {
       const base = name(comparison.baselineId);
       const cand = name(comparison.candidateId);
       const differ = comparison.candidateBetter + comparison.baselineBetter;
-      return `| ${cell(`${cand} vs ${base}`)} | ${differ} of ${comparison.tasks} | ${comparison.candidateBetter}–${comparison.baselineBetter} | ${formatP(comparison.p).replace("p ", "")} | ${cell(evidenceSentence(comparison, base, cand))} |`;
+      return `| ${cell(`${cand} vs ${base}`)} | ${differ} of ${comparison.tasks} | ${comparison.candidateBetter}–${comparison.baselineBetter} | ${formatP(comparison.pAdjusted).replace("p ", "")}${comparison.adjustment === "holm" ? " (Holm)" : ""} | ${cell(evidenceSentence(comparison, base, cand))} |`;
     }),
     "",
     "## Metrics",
@@ -154,7 +157,7 @@ export function experimentReport(input: {
 }
 
 function rateCell(column: ColumnSummary): string {
-  const point = `${Math.round(column.successRate * 100)}% (${column.successes}/${column.attempts}; 95% CI ${Math.round(column.successCiLow * 100)}–${Math.round(column.successCiHigh * 100)}%)`;
+  const point = `${Math.round(column.successRate * 100)}% (${column.successes}/${column.attempts}; 95% task bootstrap ${Math.round(column.successCiLow * 100)}–${Math.round(column.successCiHigh * 100)}%)`;
   const low = Math.round(column.successLow * 100);
   const high = Math.round(column.successHigh * 100);
   if (low === high) return point;

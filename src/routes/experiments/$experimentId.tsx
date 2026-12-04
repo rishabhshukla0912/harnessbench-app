@@ -31,7 +31,7 @@ const ROWS: { key: string; label: string; hint?: string; read: (column: ReturnTy
   {
     key: "success",
     label: "Task success",
-    hint: "95% interval in brackets. With few tasks it is wide.",
+    hint: "95% task-level bootstrap interval in brackets: tasks are resampled, repeats stay with their task. With few tasks it is wide.",
     read: (column) =>
       withSpread(
         `${pct(column.successRate)} · ${column.successes}/${column.attempts} [${pct(column.successCiLow)}–${pct(column.successCiHigh)}]`,
@@ -389,7 +389,9 @@ function Evidence({ comparisons, name }: { comparisons: PairedComparison[]; name
       <p className="mt-1 max-w-3xl text-sm text-muted">
         Every harness ran the same tasks, so only the tasks where they disagree count as evidence. The test is a paired one:
         exact McNemar with one attempt per task, a sign test over per-task pass rates with repeats. Below p = 0.05 the
-        difference is unlikely to be chance. At least 6 disagreeing tasks, all one way, are needed to get there.
+        difference is unlikely to be chance. At least 6 disagreeing tasks, all one way, are needed to get there. With
+        more than one candidate, p is Holm-adjusted so that one lucky comparison does not read as a win. The result covers
+        these tasks only.
       </p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {comparisons.map((comparison) => {
@@ -421,7 +423,10 @@ function Evidence({ comparisons, name }: { comparisons: PairedComparison[]; name
                 </div>
                 <div>
                   <dt className="text-muted">Paired test</dt>
-                  <dd className="mt-1 font-mono tabular-nums">{formatP(comparison.p)}</dd>
+                  <dd className="mt-1 font-mono tabular-nums">
+                    {formatP(comparison.adjustment === "holm" ? comparison.pAdjusted : comparison.p)}
+                    {comparison.adjustment === "holm" ? " (Holm)" : ""}
+                  </dd>
                 </div>
               </dl>
               <p className="mt-4 text-sm text-muted">{evidenceSentence(comparison, base, cand)}</p>

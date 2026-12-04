@@ -3,7 +3,7 @@
 ## Where things stand
 
 - **Import real runs.** A runs file holds tasks with their checks, harnesses with their configs, and one trace per attempt. The grader reads only what the file reports, and the diagnosis cites trace events (`src/lib/harness/ingest.ts`, `grader.ts`).
-- **Say when a difference could be chance.** `stats.ts` has the exact sign test (McNemar with one attempt per task), the Wilson interval, and how many more flipped tasks a result needs. `metrics.ts` has `pairedComparison` and `baselineComparisons`. The summary sentence, the experiment page, and both exports qualify every headline. `stats.test.ts` pins the seeded coding study at p = 0.25 and the sample runs file at p = 0.50.
+- **Say when a difference could be chance.** The verdict engine in `src/lib/verdict/` has the exact sign test (McNemar with one attempt per task), a seeded task-level bootstrap interval, Holm adjustment for more than two harnesses, and how many more flipped tasks a result needs. `metrics.ts` calls it for `pairedComparison` and `baselineComparisons`, and `src/cli/verdict.ts` exposes it as a JSON CLI. Golden tests check it against SciPy, and seeded simulations check coverage and false-positive rates ([docs/verdict-engine.md](docs/verdict-engine.md)). `stats.test.ts` pins the seeded coding study at p = 0.25 and the sample runs file at p = 0.50.
 
 ## Open
 
@@ -13,3 +13,4 @@
 4. **One diagnosis code path.** The simulator still diagnoses from `reason` tags it plants itself. Have the engine emit `ok` and `errorKind` like a real trace does, and run the same `diagnoseTrace` rules on both.
 5. **Paired tests on cost and latency.** Today they are shown, not tested.
 6. **Storage.** Imported runs live in browser storage, about 2.5 MB per file. Add server-side storage only after real users need to share results.
+7. **Publish the verdict engine.** It is a zero-dependency folder today. Publishing it as its own package is a later call.

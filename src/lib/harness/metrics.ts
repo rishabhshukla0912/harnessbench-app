@@ -1,6 +1,7 @@
 import { FAILURE_META } from "./catalog.ts";
 import { describeChanges } from "./diff.ts";
-import { ALPHA, formatP, moreDisagreementsNeeded, signTestP, wilson } from "./stats.ts";
+import { formatP, taskBootstrap } from "./stats.ts";
+import { verdict, type Comparison as VerdictComparison, type Interval } from "../verdict/index.ts";
 import type { ExecutionRun, Experiment, FailureCategory, ImportedHarness } from "./types.ts";
 
 export type ColumnSummary = {
@@ -20,9 +21,13 @@ export type ColumnSummary = {
   failures: Partial<Record<FailureCategory, number>>;
   successLow: number;
   successHigh: number;
-  /** 95% Wilson interval on the pass rate over all attempts. */
+  /**
+   * 95% task-level bootstrap interval on the mean per-task pass rate (seeded,
+   * 2000 resamples). Repeats of a task are resampled together, never as new tasks.
+   */
   successCiLow: number;
   successCiHigh: number;
+  successCi: Interval | null;
   medianLow: number;
   medianHigh: number;
   avgCostLow: number;
@@ -56,6 +61,14 @@ export function summarize(runs: ExecutionRun[], versionId: string, name: string)
     const cost = group.reduce((sum, run) => sum + run.costUsd, 0);
     costs.push(group.length ? cost / group.length : 0);
   }
+  const byTask = new Map<string, { n: number; c: number }>();
+  for (const run of mine) {
+    const task = byTask.get(run.taskId) ?? { n: 0, c: 0 };
+    task.n += 1;
+    if (run.evaluation.passed) task.c += 1;
+    byTask.set(run.taskId, task);
+  }
+  const ci = taskBootstrap([...byTask.values()].map((task) => task.c / task.n));
   return {
     versionId,
     name,
@@ -71,8 +84,9 @@ export function summarize(runs: ExecutionRun[], versionId: string, name: string)
     loopRate: mine.length ? mine.filter((run) => run.loop).length / mine.length : 0,
     policyRate: mine.length ? mine.filter((run) => run.policyViolated).length / mine.length : 0,
     failures,
-    successCiLow: wilson(successes.length, mine.length).low,
-    successCiHigh: wilson(successes.length, mine.length).high,
+    successCiLow: ci?.low ?? 0,
+    successCiHigh: ci?.high ?? 1,
+    successCi: ci,
     successLow: rates.length ? Math.min(...rates) : 0,
     successHigh: rates.length ? Math.max(...rates) : 0,
     medianLow: medians.length ? Math.min(...medians) : 0,
@@ -99,58 +113,84 @@ export type PairedComparison = {
   baselineBetter: number;
   same: number;
   p: number;
+  /** Holm-adjusted p when more than one candidate is compared with the baseline, otherwise equal to `p`. */
+  pAdjusted: number;
+  adjustment: "holm" | "none";
   leader: "baseline" | "candidate" | null;
+  /** Decided on `pAdjusted`. */
   significant: boolean;
   /** More disagreeing tasks, split the same way, before p < 0.05. Null when there is no leader or no realistic number. */
   moreNeeded: number | null;
   /** Exact McNemar with one attempt per task. A sign test over per-task pass rates with repeats. */
   method: "mcnemar" | "sign";
+  /** Candidate minus baseline mean per-task pass rate, paired task-level bootstrap. */
+  difference: Interval | null;
 };
 
-/**
- * Paired comparison of two harnesses on the tasks they share.
- * Repeats of one task are averaged into that task's pass rate, never pooled as new tasks.
- */
-export function pairedComparison(runs: ExecutionRun[], baselineId: string, candidateId: string): PairedComparison {
-  const rate = (taskId: string, versionId: string) => {
-    const mine = runs.filter((run) => run.taskId === taskId && run.harnessVersionId === versionId);
-    return mine.length ? { rate: mine.filter((run) => run.evaluation.passed).length / mine.length, n: mine.length } : null;
-  };
-  const taskIds = [...new Set(runs.map((run) => run.taskId))];
-  let tasks = 0;
-  let candidateBetter = 0;
-  let baselineBetter = 0;
-  let repeated = false;
-  for (const taskId of taskIds) {
-    const base = rate(taskId, baselineId);
-    const cand = rate(taskId, candidateId);
-    if (!base || !cand) continue;
-    tasks += 1;
-    if (base.n > 1 || cand.n > 1) repeated = true;
-    if (cand.rate > base.rate) candidateBetter += 1;
-    else if (base.rate > cand.rate) baselineBetter += 1;
-  }
-  const p = signTestP(candidateBetter, baselineBetter);
+function fromVerdict(c: VerdictComparison, adjustment: "holm" | "none"): PairedComparison {
   return {
-    baselineId,
-    candidateId,
-    tasks,
-    candidateBetter,
-    baselineBetter,
-    same: tasks - candidateBetter - baselineBetter,
-    p,
-    leader: candidateBetter > baselineBetter ? "candidate" : baselineBetter > candidateBetter ? "baseline" : null,
-    significant: p < ALPHA,
-    moreNeeded: moreDisagreementsNeeded(candidateBetter, baselineBetter),
-    method: repeated ? "sign" : "mcnemar",
+    baselineId: c.baseline,
+    candidateId: c.candidate,
+    tasks: c.tasks,
+    candidateBetter: c.candidateBetter,
+    baselineBetter: c.baselineBetter,
+    same: c.same,
+    p: c.p,
+    pAdjusted: c.pAdjusted,
+    adjustment,
+    leader: c.leader,
+    significant: c.significant,
+    moreNeeded: c.moreNeeded,
+    method: c.method,
+    difference: c.difference,
   };
 }
 
-/** The first harness is the baseline. Every other harness is compared with it. */
+function comparisonsFor(runs: ExecutionRun[], baselineId: string, candidateIds: string[]): PairedComparison[] {
+  const wanted = new Set([baselineId, ...candidateIds]);
+  const results = runs
+    .filter((run) => wanted.has(run.harnessVersionId))
+    .map((run) => ({ task: run.taskId, harness: run.harnessVersionId, passed: run.evaluation.passed }));
+  const present = new Set(results.map((result) => result.harness));
+  const empty = (candidateId: string): PairedComparison => ({
+    baselineId,
+    candidateId,
+    tasks: 0,
+    candidateBetter: 0,
+    baselineBetter: 0,
+    same: 0,
+    p: 1,
+    pAdjusted: 1,
+    adjustment: "none",
+    leader: null,
+    significant: false,
+    moreNeeded: null,
+    method: "mcnemar",
+    difference: null,
+  });
+  const usable = candidateIds.filter((id) => present.has(id));
+  if (!present.has(baselineId) || !usable.length) return candidateIds.map(empty);
+  const v = verdict({ results, baseline: baselineId, harnesses: [baselineId, ...usable] });
+  const byId = new Map(v.comparisons.map((c) => [c.candidate, fromVerdict(c, v.multiplicity.method)]));
+  return candidateIds.map((id) => byId.get(id) ?? empty(id));
+}
+
+/**
+ * Paired comparison of two harnesses on the tasks they share, from the shared verdict engine.
+ * Repeats of one task are averaged into that task's pass rate, never pooled as new tasks.
+ */
+export function pairedComparison(runs: ExecutionRun[], baselineId: string, candidateId: string): PairedComparison {
+  return comparisonsFor(runs, baselineId, [candidateId])[0];
+}
+
+/**
+ * The first harness is the baseline. Every other harness is compared with it.
+ * With more than one candidate, p-values are Holm-adjusted and `significant` uses the adjusted value.
+ */
 export function baselineComparisons(experiment: Experiment): PairedComparison[] {
   const [baseline, ...others] = experiment.versionIds;
   if (!baseline) return [];
-  return others.map((id) => pairedComparison(experiment.runs, baseline, id));
+  return comparisonsFor(experiment.runs, baseline, others);
 }
 
 /** One sentence on whether a task-success difference could be chance. Never states a winner without it. */
@@ -170,14 +210,15 @@ export function evidenceSentence(comparison: PairedComparison, baselineName: str
     return `${split}, split evenly (${formatP(p)}). Neither harness leads on task success.`;
   }
   const favor = trail === 0 ? `${lead === 1 ? "it favors" : lead === 2 ? "both favor" : "all favor"} ${leaderName}` : `${lead} favor ${leaderName}, ${trail} favor ${otherName}`;
+  const pText = comparison.adjustment === "holm" ? `${formatP(p)}, Holm-adjusted ${formatP(comparison.pAdjusted).replace("p ", "")}` : formatP(p);
   if (comparison.significant) {
-    return `${split}: ${favor} (${formatP(p)}). That is unlikely to be chance.`;
+    return `${split}: ${favor} (${pText}). That is unlikely to be chance.`;
   }
   const more =
     comparison.moreNeeded == null
       ? " At this split, no realistic number of extra tasks would settle it."
-      : ` About ${comparison.moreNeeded} more task${comparison.moreNeeded === 1 ? "" : "s"} that differ, split the same way, would make it hold.`;
-  return `${split}: ${favor} (${formatP(p)}). That could be chance.${more}`;
+      : ` About ${comparison.moreNeeded} more task${comparison.moreNeeded === 1 ? "" : "s"} that differ, split the same way, would make it hold${comparison.adjustment === "holm" ? " before the Holm adjustment" : ""}.`;
+  return `${split}: ${favor} (${pText}). That could be chance.${more}`;
 }
 
 /** Harness configs for an experiment: the imported ones, or the spec each simulated run snapshotted. */
@@ -221,7 +262,7 @@ export function experimentInsight(experiment: Experiment, names: Map<string, str
       return `${column.name} passed ${column.successes}/${column.attempts}. ${evidenceSentence(comparison, base.name, column.name)}`;
     });
     const anyHolds = comparisons.some((comparison) => comparison.significant);
-    return `Each harness is compared with ${base.name}, which passed ${base.successes}/${base.attempts}. ${lines.join(" ")}${anyHolds ? "" : " No ranking until a comparison holds."}${spreadSentence(experiment, columns)}`;
+    return `Each harness is compared with ${base.name}, which passed ${base.successes}/${base.attempts}. ${lines.join(" ")}${anyHolds ? "" : " No ranking until a comparison holds after the Holm adjustment."}${spreadSentence(experiment, columns)}`;
   }
 
   const other = others[0];
