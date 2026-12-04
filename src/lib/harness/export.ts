@@ -1,6 +1,7 @@
 import { GRADER_VERSION } from "./catalog";
 import { parseRunsFile, RUNS_KIND } from "./ingest";
 import type { BenchTask, Experiment, HarnessConfig, LabRun } from "./types";
+import { adapterMetrics } from "./adapter-metrics";
 import { baselineComparisons, evidenceSentence, type ColumnSummary } from "./metrics";
 import { formatP } from "./stats";
 
@@ -70,6 +71,10 @@ export function experimentBundle(input: {
       failures: column.failures,
     })),
     comparisons: baselineComparisons(input.experiment),
+    adapterMetrics:
+      input.experiment.source === "imported"
+        ? input.experiment.versionIds.map((id) => adapterMetrics(input.experiment.runs, id))
+        : null,
     tasks: input.tasks,
   };
 }

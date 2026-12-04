@@ -42,6 +42,16 @@ The verdict covers the tasks in your file. It says nothing about tasks you did n
 
 Task success also carries a 95% task-level bootstrap interval: tasks are resampled with their repeats, so repeats never shrink the interval as if they were new tasks. The seed and the number of resamples are recorded in the export. Even when every flipped task favors one harness, p stays above 0.05 until there are at least **6** of them. That is why small evals usually read *could be chance*, and that is the point.
 
+### Adapter metrics
+
+For imported runs, an optional **Adapter metrics** panel on the experiment page (and the JSON export) adds three descriptive numbers per harness, ported from keel:
+
+- **pass@1 and pass@k:** the unbiased estimator 1 − C(n−c, k)/C(n, k) per task, averaged over tasks. pass@k needs at least 2 attempts per task.
+- **Recovery rate:** of the runs that saw a tool error, the share that later had a successful tool event and passed.
+- **Tool-call accuracy:** the share of tool calls not marked `unknown_tool` or `invalid_args`.
+
+They are not tested for significance. keel's live-endpoint proxy was not ported: HarnessBench still never calls a model.
+
 ## Import real runs
 
 Record attempts from your own agent loop and write them to one JSON file. On the Experiments page, **Import JSON** loads it and **Download sample runs** gives a complete example.
