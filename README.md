@@ -159,6 +159,16 @@ npm ci
 node --experimental-strip-types src/cli/verdict.ts examples/sample-runs.json --format markdown
 ```
 
+For everything the experiment page shows, use `report`. It prints the app's Markdown export (verdict, metrics, task table) plus adapter metrics, what changed between the configs, and failure causes: each harness's causes with counts, and for every task that flips, the cause on the losing side and the trace events it cites.
+
+```bash
+npm run report -- runs.json                       # Markdown
+npm run report -- runs.json --format json --out report.json
+npm run report -- runs.json --baseline candidate --tasks all --flips 50
+```
+
+`--tasks` picks the task table rows: `flipped` (default, tasks where the harnesses differ), `all`, or `none`. `--flips` caps the flipped tasks listed per comparison (default 20). Like `verdict`, it reads runs files of any size.
+
 [docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. `npm run build:verdict` builds the engine and this CLI as a zero-dependency package in `packages/verdict` (it reads verdict inputs only; grading a runs file needs a checkout), and `npm run check:verdict-pack` installs the packed tarball into a fresh project and runs it. Nothing is published to npm yet: see [packages/verdict/RELEASING.md](packages/verdict/RELEASING.md).
 
 ## Simulated demos
