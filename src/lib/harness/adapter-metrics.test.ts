@@ -7,7 +7,7 @@ import type { ExecutionRun } from "./types.ts";
 type Ev = RunsFile["runs"][number]["events"][number];
 
 function file(
-  input: { task: string; harness: string; events: Ev[]; passed: boolean }[],
+  input: { task: string; harness: string; events: Ev[]; passed: boolean; tokens?: number }[],
 ): ExecutionRun[] {
   // The importer needs two harnesses. Single-harness fixtures get a copy under "pad", dropped again below.
   const single = new Set(input.map((run) => run.harness)).size === 1;
@@ -25,6 +25,7 @@ function file(
         task: run.task,
         harness: run.harness,
         events: run.events,
+        ...(run.tokens === undefined ? {} : { tokens: run.tokens }),
         outcome: { testsPassed: run.passed },
       })),
     },
@@ -158,5 +159,31 @@ describe("adapterMetrics", () => {
     const m = adapterMetrics(quiet, quiet[0].harnessVersionId);
     assert.equal(m.recovery.rate, null);
     assert.equal(m.toolAccuracy.rate, null);
+  });
+});
+
+describe("efficiency", () => {
+  it("is passing runs per 1,000 tokens", () => {
+    const runs = file([
+      { task: "a", harness: "x", events: ok(0, "c1"), passed: true, tokens: 1500 },
+      { task: "b", harness: "x", events: ok(0, "c1"), passed: false, tokens: 500 },
+    ]);
+    const m = adapterMetrics(runs, runs[0].harnessVersionId);
+    // Success rate 0.5 over a mean of 1,000 tokens.
+    assert.deepEqual(m.efficiency, { runs: 2, passed: 1, tokens: 2000, perThousandTokens: 0.5 });
+  });
+
+  it("is null when any run does not report tokens", () => {
+    const runs = file([
+      { task: "a", harness: "x", events: ok(0, "c1"), passed: true, tokens: 1000 },
+      { task: "b", harness: "x", events: ok(0, "c1"), passed: true },
+    ]);
+    const m = adapterMetrics(runs, runs[0].harnessVersionId);
+    assert.equal(m.efficiency.perThousandTokens, null);
+  });
+
+  it("is null with no runs", () => {
+    const runs = file([{ task: "a", harness: "x", events: ok(0, "c1"), passed: true, tokens: 10 }]);
+    assert.equal(adapterMetrics(runs, "nobody").efficiency.perThousandTokens, null);
   });
 });
