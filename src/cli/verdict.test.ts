@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SAMPLE_RUNS } from "../lib/harness/sample-runs.ts";
@@ -23,6 +25,32 @@ describe("harnessbench-verdict CLI", () => {
       JSON.parse(readFileSync(`${root}examples/sample-runs.json`, "utf8")),
       JSON.parse(JSON.stringify(SAMPLE_RUNS)),
     );
+  });
+
+  it("grades a runs file larger than the browser's storage limit", () => {
+    const big = "x".repeat(500);
+    const data = { a: big, b: big, c: big, d: big, e: big };
+    const events = Array.from({ length: 2000 }, (_, t) => ({ type: "model_call", t, data }));
+    const runs = {
+      kind: "harnessbench-runs",
+      version: 1,
+      name: "Large",
+      tasks: [{ id: "t", name: "Task", checks: [{ type: "tests_passed" }] }],
+      harnesses: [
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+      ],
+      runs: [
+        { task: "t", harness: "a", events, outcome: { testsPassed: false } },
+        { task: "t", harness: "b", events, outcome: { testsPassed: true } },
+      ],
+    };
+    const path = join(mkdtempSync(join(tmpdir(), "hb-verdict-")), "large.json");
+    writeFileSync(path, JSON.stringify(runs));
+    const { code, out, err } = run([path]);
+    assert.equal(code, 0, err);
+    const v = JSON.parse(out);
+    assert.equal(v.comparisons[0].candidateBetter, 1);
   });
 
   it("grades a runs file and reports the file's harness ids", () => {

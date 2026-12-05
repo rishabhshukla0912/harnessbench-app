@@ -131,13 +131,18 @@ async function toInput(raw: unknown): Promise<VerdictInput> {
     // Loaded lazily: grading a runs file needs zod (npm ci). Verdict inputs need nothing.
     // A computed specifier, so the packaged build (packages/verdict) does not pull in the app and zod.
     const ingestModule = "../lib/harness/ingest.ts";
-    let parseRunsFile: (raw: unknown) => { experiment: Experiment } | { error: string };
+    let parseRunsFile: (
+      raw: unknown,
+      now?: string,
+      options?: { maxChars?: number },
+    ) => { experiment: Experiment } | { error: string };
     try {
       ({ parseRunsFile } = await import(ingestModule));
     } catch {
       fail("grading a runs file needs a harnessbench-app checkout (npm ci). This build reads verdict inputs only.");
     }
-    const parsed = parseRunsFile(raw);
+    // The browser-storage limit is the app's. The CLI reads files of any size.
+    const parsed = parseRunsFile(raw, undefined, { maxChars: Infinity });
     if ("error" in parsed) fail(`runs file: ${parsed.error}`);
     const { experiment } = parsed;
     // Version ids are "<experiment id>:<harness id from the file>". Report the file's ids.

@@ -13,7 +13,7 @@
  */
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { parseRunsFile } from "../lib/harness/ingest.ts";
+import { BROWSER_STORAGE_CHARS, parseRunsFile, storedChars } from "../lib/harness/ingest.ts";
 import { chatCompletion, DEFAULT_TIMEOUT_MS } from "../lib/record/chat.ts";
 import { parseRecordSpec, record, type CompleteFn, type RecordHarness } from "../lib/record/record.ts";
 
@@ -143,8 +143,14 @@ async function main(argv: string[]) {
       process.stderr.write(`[${done}/${total}] ${run.harness} ${run.task} #${run.trial}: ${status}\n`);
     },
   });
-  const check = parseRunsFile(runs);
+  const check = parseRunsFile(runs, undefined, { maxChars: Infinity });
   if ("error" in check) fail(`the recorded file does not import: ${check.error}`);
+  const size = storedChars(check.experiment);
+  if (size > BROWSER_STORAGE_CHARS) {
+    process.stderr.write(
+      `note: this file is ${(size / 1_000_000).toFixed(1)} MB after import, over the web app's ${BROWSER_STORAGE_CHARS / 1_000_000} MB limit. The command-line tools read it; the app's Import JSON will refuse it.\n`,
+    );
+  }
   const body = `${JSON.stringify(runs, null, 2)}\n`;
   if (args.out) writeFileSync(args.out, body);
   else process.stdout.write(body);

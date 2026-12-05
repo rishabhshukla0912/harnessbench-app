@@ -14,7 +14,7 @@ import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { importInspectLogs, type InspectImportOptions } from "../lib/harness/inspect-import.ts";
-import { parseRunsFile } from "../lib/harness/ingest.ts";
+import { BROWSER_STORAGE_CHARS, parseRunsFile, storedChars } from "../lib/harness/ingest.ts";
 
 const USAGE = `Usage: harnessbench-import-inspect <log> <log> [...] [options]
 
@@ -170,8 +170,14 @@ function main(argv: string[]): void {
   });
   const result = importInspectLogs(logs, options);
   if ("error" in result) fail(result.error);
-  const check = parseRunsFile(result.runs);
+  const check = parseRunsFile(result.runs, undefined, { maxChars: Infinity });
   if ("error" in check) fail(`the converted file does not import: ${check.error}`);
+  const size = storedChars(check.experiment);
+  if (size > BROWSER_STORAGE_CHARS) {
+    process.stderr.write(
+      `note: this file is ${(size / 1_000_000).toFixed(1)} MB after import, over the web app's ${BROWSER_STORAGE_CHARS / 1_000_000} MB limit. The command-line tools read it; the app's Import JSON will refuse it.\n`,
+    );
+  }
   for (const line of result.dropped) process.stderr.write(`note: ${line}\n`);
   const body = `${JSON.stringify(result.runs, null, 2)}\n`;
   if (out) writeFileSync(out, body);

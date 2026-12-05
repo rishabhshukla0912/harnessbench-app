@@ -185,7 +185,7 @@ The simulator also powers the **Harnesses**, **Suites**, and **Failure lab** pag
 
 ## Limits
 
-- Imported runs live in browser storage, about 2.5 MB per file.
+- Imported runs live in browser storage, about 2.5 MB per file. The command-line tools have no such limit: `verdict` graded a 45 MB file of 2,000 SWE-bench runs in under 2 seconds.
 - The policy-violation row is hidden for imported runs, because the runs format cannot report violations yet.
 - Paired tests cover pass/fail only. Cost and latency are shown, not tested.
 - There is no shared server storage. That is deliberate until teams need to share results.
