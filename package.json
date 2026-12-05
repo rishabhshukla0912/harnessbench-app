@@ -13,7 +13,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --no-warnings --test src/lib/harness/*.test.ts",
+    "test": "node --experimental-strip-types --no-warnings --test src/lib/harness/*.test.ts src/lib/verdict/*.test.ts src/cli/*.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
@@ -21,6 +21,8 @@
     "nf3": "0.3.17"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
     "@tailwindcss/vite": "^4.3.0",
     "@tanstack/react-router": "^1.170.0",
     "@tanstack/react-start": "^1.168.60",

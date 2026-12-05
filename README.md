@@ -6,14 +6,14 @@ You changed a retry policy, added a tool, or swapped the context strategy, then 
 
 ![Overview: two harnesses, the tasks that differ, and the paired test](docs/overview.png)
 
-It is a small web app that runs in your browser. It never calls a model. You record runs from your own agent, export them as one JSON file, and import that file. Nothing is uploaded anywhere.
+It is a small web app that runs in your browser. It never calls a model. You record runs from your own agent, export them as one JSON file, and import that file. Nothing is uploaded anywhere, and the page makes no third-party requests: the fonts ship with the app.
 
 ## What you get
 
 - **A paired significance test.** Both harnesses ran the same tasks, so only the tasks that flip carry evidence. HarnessBench counts them, runs an exact test, and says *could be chance* until the result holds. It also says how many more flipped tasks, split the same way, it would take.
 - **What changed.** Each harness config is hashed and diffed, so the verdict reads like `loop.retries 0 → 2, tools +run_tests`.
 - **Failure causes that cite the trace.** A cause is named only when a trace event supports it: a tool that errored and never recovered, a run that hit its step limit, or an agent that declared success after a red test run. Otherwise it says **insufficient evidence**.
-- **A grader that trusts outcomes, not claims.** Checks read what your environment observed after the attempt, not what the agent said it did.
+- **A grader that reads outcomes, not claims, as reported by your recorder.** Checks read the outcome fields your recorder wrote after the attempt (for example hidden test results), not what the agent said it did. HarnessBench cannot verify that your recorder read those values from the environment. That part is up to the recorder.
 
 ![Experiment page: verdict, what changed, metrics, and the task matrix](docs/experiment.png)
 
@@ -36,9 +36,21 @@ Every experiment runs the same tasks on each harness, so the comparison is paire
 
 - **One attempt per task:** exact McNemar test, a two-sided binomial test on the tasks that flip.
 - **Repeats:** each task's pass rate per harness, then the same sign test over tasks. Repeats are never pooled as if they were new tasks.
-- **More than two harnesses:** each one is compared with the first, the baseline.
+- **More than two harnesses:** each one is compared with the first, the baseline, and the p-values are Holm-adjusted so one lucky comparison does not read as a win.
 
-Task success also carries a 95% Wilson interval. Even when every flipped task favors one harness, p stays above 0.05 until there are at least **6** of them. That is why small evals usually read *could be chance*, and that is the point.
+The verdict covers the tasks in your file. It says nothing about tasks you did not run.
+
+Task success also carries a 95% task-level bootstrap interval: tasks are resampled with their repeats, so repeats never shrink the interval as if they were new tasks. The seed and the number of resamples are recorded in the export. Even when every flipped task favors one harness, p stays above 0.05 until there are at least **6** of them. That is why small evals usually read *could be chance*, and that is the point.
+
+### Adapter metrics
+
+For imported runs, an optional **Adapter metrics** panel on the experiment page (and the JSON export) adds three descriptive numbers per harness, ported from keel:
+
+- **pass@1 and pass@k:** the unbiased estimator 1 − C(n−c, k)/C(n, k) per task, averaged over tasks. pass@k needs at least 2 attempts per task.
+- **Recovery rate:** of the runs that saw a tool error, the share that later had a successful tool event and passed.
+- **Tool-call accuracy:** the share of tool calls not marked `unknown_tool` or `invalid_args`.
+
+They are not tested for significance. keel's live-endpoint proxy was not ported: HarnessBench still never calls a model.
 
 ## Import real runs
 
@@ -102,9 +114,16 @@ That fragment shows the shape. A real file needs a run for every task on every h
 - When no rule matches, the diagnosis says the evidence is not enough.
 - The importer rejects a file unless every task has the same number of runs on every harness. Otherwise the columns would not be comparable.
 
-## On the command line: flipcount
+## On the command line
 
-The same import format, grader, diagnosis, and paired test also ship as a CLI, **flipcount** (separate repo, Apache-2.0). It reads runs files and [Inspect AI](https://inspect.aisi.org.uk/) logs, prints a Markdown or JSON verdict you can post as a PR comment, and can fail CI only on a regression that holds. It also publishes the JSON Schema for the runs format and a zero-dependency Python recorder that writes runs files. A file flipcount converts from Inspect imports here unchanged.
+The same verdict engine runs as a JSON-in, JSON-out command from a checkout. It reads a runs file (graded the same way the app grades it) or a plain list of pass/fail results, and prints a JSON or Markdown verdict.
+
+```bash
+npm ci
+node --experimental-strip-types src/cli/verdict.ts examples/sample-runs.json --format markdown
+```
+
+[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. Nothing is published to npm yet.
 
 ## Simulated demos
 

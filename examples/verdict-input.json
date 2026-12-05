@@ -1,0 +1,21 @@
+{
+  "kind": "harnessbench-verdict-input",
+  "version": 1,
+  "baseline": "base",
+  "seed": 7,
+  "resamples": 2000,
+  "results": [
+    { "task": "fix-off-by-one", "harness": "base", "passed": false, "tokens": 1800 },
+    { "task": "fix-off-by-one", "harness": "base", "passed": true, "tokens": 1750 },
+    { "task": "fix-off-by-one", "harness": "adapter", "passed": true, "tokens": 1600 },
+    { "task": "fix-off-by-one", "harness": "adapter", "passed": true, "tokens": 1650 },
+    { "task": "null-guard", "harness": "base", "passed": false, "tokens": 2100 },
+    { "task": "null-guard", "harness": "base", "passed": false, "tokens": 2050 },
+    { "task": "null-guard", "harness": "adapter", "passed": true, "tokens": 1900 },
+    { "task": "null-guard", "harness": "adapter", "passed": false, "tokens": 2000 },
+    { "task": "rename-flag", "harness": "base", "passed": true, "tokens": 1200 },
+    { "task": "rename-flag", "harness": "base", "passed": true, "tokens": 1250 },
+    { "task": "rename-flag", "harness": "adapter", "passed": true, "tokens": 1100 },
+    { "task": "rename-flag", "harness": "adapter", "passed": true, "tokens": 1150 }
+  ]
+}

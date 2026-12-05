@@ -20,6 +20,7 @@ import {
   type PairedComparison,
 } from "@/lib/harness/metrics";
 import { formatP } from "@/lib/harness/stats";
+import { adapterMetrics } from "@/lib/harness/adapter-metrics";
 import { useBench } from "@/lib/harness/store";
 import type { ExecutionRun, FailureCategory, ImportedHarness } from "@/lib/harness/types";
 
@@ -31,7 +32,7 @@ const ROWS: { key: string; label: string; hint?: string; read: (column: ReturnTy
   {
     key: "success",
     label: "Task success",
-    hint: "95% interval in brackets. With few tasks it is wide.",
+    hint: "95% task-level bootstrap interval in brackets: tasks are resampled, repeats stay with their task. With few tasks it is wide.",
     read: (column) =>
       withSpread(
         `${pct(column.successRate)} · ${column.successes}/${column.attempts} [${pct(column.successCiLow)}–${pct(column.successCiHigh)}]`,
@@ -213,6 +214,12 @@ function ExperimentPage() {
               </tbody>
             </table>
           </div>
+          {imported ? (
+            <AdapterMetricsPanel
+              runs={experiment.runs}
+              harnesses={experiment.versionIds.map((id) => ({ id, name: harnessName(experiment, names, id) }))}
+            />
+          ) : null}
           <div className="mt-4">
             <CompareCharts
               cost={!costless}
@@ -389,7 +396,9 @@ function Evidence({ comparisons, name }: { comparisons: PairedComparison[]; name
       <p className="mt-1 max-w-3xl text-sm text-muted">
         Every harness ran the same tasks, so only the tasks where they disagree count as evidence. The test is a paired one:
         exact McNemar with one attempt per task, a sign test over per-task pass rates with repeats. Below p = 0.05 the
-        difference is unlikely to be chance. At least 6 disagreeing tasks, all one way, are needed to get there.
+        difference is unlikely to be chance. At least 6 disagreeing tasks, all one way, are needed to get there. With
+        more than one candidate, p is Holm-adjusted so that one lucky comparison does not read as a win. The result covers
+        these tasks only.
       </p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {comparisons.map((comparison) => {
@@ -421,7 +430,10 @@ function Evidence({ comparisons, name }: { comparisons: PairedComparison[]; name
                 </div>
                 <div>
                   <dt className="text-muted">Paired test</dt>
-                  <dd className="mt-1 font-mono tabular-nums">{formatP(comparison.p)}</dd>
+                  <dd className="mt-1 font-mono tabular-nums">
+                    {formatP(comparison.adjustment === "holm" ? comparison.pAdjusted : comparison.p)}
+                    {comparison.adjustment === "holm" ? " (Holm)" : ""}
+                  </dd>
                 </div>
               </dl>
               <p className="mt-4 text-sm text-muted">{evidenceSentence(comparison, base, cand)}</p>
@@ -501,4 +513,60 @@ function chartLabel(name: string, all: string[]): string {
     .replace("Retrieval harness", "Retrieval")
     .replace("Chat loop", "Chat");
   return `${short} ${version}`.trim();
+}
+
+function rate(value: number | null): string {
+  return value == null ? "n/a" : pct(value);
+}
+
+/** Optional: recovery rate, unbiased pass@k and tool-call accuracy, read from the imported traces. */
+function AdapterMetricsPanel({ runs, harnesses }: { runs: ExecutionRun[]; harnesses: { id: string; name: string }[] }) {
+  const metrics = harnesses.map((harness) => ({ ...harness, m: adapterMetrics(runs, harness.id) }));
+  const k = Math.min(...metrics.map((item) => item.m.k));
+  const lines: { label: string; hint: string; read: (m: ReturnType<typeof adapterMetrics>) => string }[] = [
+    { label: "pass@1", hint: "Unbiased, averaged over tasks.", read: (m) => rate(m.passAt1) },
+    {
+      label: k >= 2 ? `pass@${k}` : "pass@k",
+      hint: k >= 2 ? "Chance at least one of k attempts passes. Unbiased estimator 1 − C(n−c, k)/C(n, k)." : "Needs at least 2 attempts per task.",
+      read: (m) => (k >= 2 ? rate(adapterMetrics(runs, m.versionId, k).passAtK) : "n/a"),
+    },
+    {
+      label: "Recovery rate",
+      hint: "Runs that saw a tool error, then a later successful tool event, and passed.",
+      read: (m) => (m.recovery.rate == null ? "no tool errors" : `${pct(m.recovery.rate)} · ${m.recovery.recovered}/${m.recovery.opportunities}`),
+    },
+    {
+      label: "Tool-call accuracy",
+      hint: "Calls not marked unknown_tool or invalid_args.",
+      read: (m) => (m.toolAccuracy.rate == null ? "no tool calls" : `${pct(m.toolAccuracy.rate)} · ${m.toolAccuracy.accurate}/${m.toolAccuracy.calls}`),
+    },
+  ];
+  return (
+    <details className="mt-4 rounded-lg bg-surface shadow-ring">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Adapter metrics</summary>
+      <p className="px-4 text-xs text-faint">
+        Descriptive, from the imported traces. Not tested for significance. Ported from keel.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="mt-2 w-full min-w-[36rem] text-left text-sm">
+          <tbody>
+            {lines.map((line) => (
+              <tr key={line.label} className="border-t border-line">
+                <th className="px-4 py-3 font-normal text-muted">
+                  {line.label}
+                  <span className="mt-1 block text-xs text-faint">{line.hint}</span>
+                </th>
+                {metrics.map((item) => (
+                  <td key={item.id} className="px-4 py-3 font-mono tabular-nums">
+                    <span className="block text-xs text-faint">{item.name}</span>
+                    {line.read(item.m)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
 }

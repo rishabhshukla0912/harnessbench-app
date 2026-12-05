@@ -1,0 +1,232 @@
+{
+  "meta": {
+    "generator": "scripts/golden/make_golden.py",
+    "python": "3.13.5",
+    "scipy": "1.18.1",
+    "numpy": "2.5.5"
+  },
+  "note": "expandedPercentile and percentile come from an independent Python copy of the engine's generator and rule, so they must match to 1e-9. scipyPercentile100k is SciPy's own bootstrap with 100,000 resamples, a different generator, so it must match the engine's percentile interval at 100,000 resamples within one lattice step (1 / (tasks x repeats)).",
+  "cases": [
+    {
+      "name": "10 tasks x 5 repeats, mixed",
+      "repeats": 5,
+      "passes": [
+        0,
+        1,
+        5,
+        4,
+        3,
+        2,
+        5,
+        0,
+        1,
+        3
+      ],
+      "seed": 1,
+      "resamples": 2000,
+      "estimate": 0.48,
+      "expandedPercentile": {
+        "low": 0.22000000000000003,
+        "high": 0.74
+      },
+      "percentile": {
+        "low": 0.26,
+        "high": 0.7
+      },
+      "scipyPercentile100k": {
+        "low": 0.26,
+        "high": 0.7
+      }
+    },
+    {
+      "name": "22 tasks x 4 repeats",
+      "repeats": 4,
+      "passes": [
+        0,
+        4,
+        2,
+        3,
+        1,
+        4,
+        4,
+        0,
+        2,
+        2,
+        3,
+        1,
+        0,
+        4,
+        2,
+        3,
+        3,
+        1,
+        2,
+        4,
+        0,
+        2
+      ],
+      "seed": 20261205,
+      "resamples": 2000,
+      "estimate": 0.5340909090909091,
+      "expandedPercentile": {
+        "low": 0.38636363636363635,
+        "high": 0.6900608466103558
+      },
+      "percentile": {
+        "low": 0.3977272727272727,
+        "high": 0.6818181818181818
+      },
+      "scipyPercentile100k": {
+        "low": 0.38636363636363635,
+        "high": 0.6818181818181818
+      }
+    },
+    {
+      "name": "6 tasks x 8 repeats, high pass",
+      "repeats": 8,
+      "passes": [
+        8,
+        7,
+        8,
+        6,
+        8,
+        5
+      ],
+      "seed": 42,
+      "resamples": 2000,
+      "estimate": 0.875,
+      "expandedPercentile": {
+        "low": 0.7083333333333334,
+        "high": 1.0
+      },
+      "percentile": {
+        "low": 0.75,
+        "high": 0.9791666666666666
+      },
+      "scipyPercentile100k": {
+        "low": 0.75,
+        "high": 0.9791666666666666
+      }
+    },
+    {
+      "name": "15 tasks x 3 repeats, low pass",
+      "repeats": 3,
+      "passes": [
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        0,
+        1,
+        0,
+        0,
+        3,
+        0,
+        1,
+        0,
+        0
+      ],
+      "seed": 7,
+      "resamples": 2000,
+      "estimate": 0.17777777777777776,
+      "expandedPercentile": {
+        "low": 0.04444444444444444,
+        "high": 0.35555555555555557
+      },
+      "percentile": {
+        "low": 0.04444444444444444,
+        "high": 0.3333333333333333
+      },
+      "scipyPercentile100k": {
+        "low": 0.04444444444444444,
+        "high": 0.3333333333333333
+      }
+    },
+    {
+      "name": "30 tasks x 2 repeats",
+      "repeats": 2,
+      "passes": [
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2
+      ],
+      "seed": 123456789,
+      "resamples": 2000,
+      "estimate": 0.5,
+      "expandedPercentile": {
+        "low": 0.35,
+        "high": 0.65
+      },
+      "percentile": {
+        "low": 0.35,
+        "high": 0.65
+      },
+      "scipyPercentile100k": {
+        "low": 0.35,
+        "high": 0.65
+      }
+    },
+    {
+      "name": "12 tasks x 10 repeats",
+      "repeats": 10,
+      "passes": [
+        10,
+        9,
+        0,
+        1,
+        5,
+        6,
+        7,
+        3,
+        10,
+        2,
+        8,
+        4
+      ],
+      "seed": 4294967295,
+      "resamples": 2000,
+      "estimate": 0.5416666666666666,
+      "expandedPercentile": {
+        "low": 0.3166666666666667,
+        "high": 0.75
+      },
+      "percentile": {
+        "low": 0.35000000000000003,
+        "high": 0.725
+      },
+      "scipyPercentile100k": {
+        "low": 0.35000000000000003,
+        "high": 0.7250000000000001
+      }
+    }
+  ]
+}

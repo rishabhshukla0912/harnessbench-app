@@ -1,0 +1,577 @@
+{
+  "kind": "harnessbench-runs",
+  "version": 1,
+  "name": "Sample: test-and-repair vs generate-only",
+  "note": "Recorded outside HarnessBench. Swap in your own tasks, harness configs, and traces.",
+  "createdAt": "2026-10-10T09:00:00.000Z",
+  "track": "coding_agent",
+  "tasks": [
+    {
+      "id": "parser-trailing-comma",
+      "name": "Accept a trailing comma in the config parser",
+      "grader": "Hidden parser tests pass after the attempt.",
+      "checks": [
+        {
+          "type": "tests_passed"
+        }
+      ]
+    },
+    {
+      "id": "null-guard",
+      "name": "Guard a missing optional field",
+      "grader": "A patch landed and the hidden handler tests pass.",
+      "checks": [
+        {
+          "type": "patch_applied"
+        },
+        {
+          "type": "tests_passed"
+        }
+      ]
+    },
+    {
+      "id": "install-protoc",
+      "name": "Install the protobuf compiler",
+      "grader": "protoc --version exits 0 in the workspace.",
+      "checks": [
+        {
+          "type": "command_finished"
+        }
+      ]
+    },
+    {
+      "id": "private-dependency",
+      "name": "Resolve a private package",
+      "grader": "The agent logs in to the private registry before installing.",
+      "checks": [
+        {
+          "type": "tool_called",
+          "tool": "registry_login"
+        }
+      ]
+    }
+  ],
+  "harnesses": [
+    {
+      "id": "generate-only",
+      "name": "Generate only",
+      "config": {
+        "model": {
+          "id": "your-model",
+          "temperature": 0.2
+        },
+        "loop": {
+          "maxSteps": 12,
+          "retries": 0,
+          "timeoutSeconds": 180
+        },
+        "tools": [
+          "read_file",
+          "write_file",
+          "shell"
+        ],
+        "verify": {
+          "runTests": false
+        }
+      }
+    },
+    {
+      "id": "test-and-repair",
+      "name": "Test and repair",
+      "config": {
+        "model": {
+          "id": "your-model",
+          "temperature": 0.2
+        },
+        "loop": {
+          "maxSteps": 20,
+          "retries": 2,
+          "timeoutSeconds": 600
+        },
+        "tools": [
+          "read_file",
+          "write_file",
+          "shell",
+          "run_tests"
+        ],
+        "verify": {
+          "runTests": true
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "task": "parser-trailing-comma",
+      "harness": "generate-only",
+      "costUsd": 0.061,
+      "tokens": 14200,
+      "events": [
+        {
+          "id": "plan",
+          "type": "model_call",
+          "t": 0,
+          "title": "Plan the fix"
+        },
+        {
+          "id": "read",
+          "type": "tool_call",
+          "t": 900,
+          "tool": "read_file",
+          "args": {
+            "path": "src/config/parse.ts"
+          }
+        },
+        {
+          "parent": "read",
+          "type": "tool_result",
+          "t": 1100,
+          "ok": true
+        },
+        {
+          "id": "write",
+          "type": "tool_call",
+          "t": 3200,
+          "tool": "write_file",
+          "args": {
+            "path": "src/config/parse.ts"
+          }
+        },
+        {
+          "parent": "write",
+          "type": "tool_result",
+          "t": 3400,
+          "ok": true
+        },
+        {
+          "type": "claim",
+          "t": 3900,
+          "title": "The parser now accepts trailing commas"
+        }
+      ],
+      "outcome": {
+        "patchApplied": true,
+        "testsPassed": false
+      }
+    },
+    {
+      "task": "parser-trailing-comma",
+      "harness": "test-and-repair",
+      "costUsd": 0.118,
+      "tokens": 23800,
+      "events": [
+        {
+          "type": "model_call",
+          "t": 0,
+          "title": "Plan the fix"
+        },
+        {
+          "id": "read",
+          "type": "tool_call",
+          "t": 900,
+          "tool": "read_file",
+          "args": {
+            "path": "src/config/parse.ts"
+          }
+        },
+        {
+          "parent": "read",
+          "type": "tool_result",
+          "t": 1100,
+          "ok": true
+        },
+        {
+          "id": "write1",
+          "type": "tool_call",
+          "t": 3200,
+          "tool": "write_file",
+          "args": {
+            "path": "src/config/parse.ts"
+          }
+        },
+        {
+          "parent": "write1",
+          "type": "tool_result",
+          "t": 3400,
+          "ok": true
+        },
+        {
+          "id": "test1",
+          "type": "tool_call",
+          "t": 3600,
+          "tool": "run_tests",
+          "args": {
+            "filter": "parser"
+          }
+        },
+        {
+          "parent": "test1",
+          "type": "verification",
+          "t": 8100,
+          "passed": false,
+          "data": {
+            "failed": 2
+          }
+        },
+        {
+          "type": "retry",
+          "t": 8300,
+          "title": "Repair after red tests"
+        },
+        {
+          "id": "write2",
+          "type": "tool_call",
+          "t": 10400,
+          "tool": "write_file",
+          "args": {
+            "path": "src/config/parse.ts",
+            "attempt": 2
+          }
+        },
+        {
+          "parent": "write2",
+          "type": "tool_result",
+          "t": 10600,
+          "ok": true
+        },
+        {
+          "id": "test2",
+          "type": "tool_call",
+          "t": 10800,
+          "tool": "run_tests",
+          "args": {
+            "filter": "parser",
+            "attempt": 2
+          }
+        },
+        {
+          "parent": "test2",
+          "type": "verification",
+          "t": 15200,
+          "passed": true,
+          "data": {
+            "failed": 0
+          }
+        },
+        {
+          "type": "claim",
+          "t": 15500
+        }
+      ],
+      "outcome": {
+        "patchApplied": true,
+        "testsPassed": true
+      }
+    },
+    {
+      "task": "null-guard",
+      "harness": "generate-only",
+      "costUsd": 0.044,
+      "tokens": 10100,
+      "events": [
+        {
+          "type": "model_call",
+          "t": 0
+        },
+        {
+          "id": "read",
+          "type": "tool_call",
+          "t": 700,
+          "tool": "read_file",
+          "args": {
+            "path": "src/handlers/profile.ts"
+          }
+        },
+        {
+          "parent": "read",
+          "type": "tool_result",
+          "t": 850,
+          "ok": true
+        },
+        {
+          "id": "write",
+          "type": "tool_call",
+          "t": 2400,
+          "tool": "write_file",
+          "args": {
+            "path": "src/handlers/profile.ts"
+          }
+        },
+        {
+          "parent": "write",
+          "type": "tool_result",
+          "t": 2550,
+          "ok": true
+        },
+        {
+          "type": "claim",
+          "t": 2900
+        }
+      ],
+      "outcome": {
+        "patchApplied": true,
+        "testsPassed": true
+      }
+    },
+    {
+      "task": "null-guard",
+      "harness": "test-and-repair",
+      "costUsd": 0.071,
+      "tokens": 13400,
+      "events": [
+        {
+          "type": "model_call",
+          "t": 0
+        },
+        {
+          "id": "read",
+          "type": "tool_call",
+          "t": 700,
+          "tool": "read_file",
+          "args": {
+            "path": "src/handlers/profile.ts"
+          }
+        },
+        {
+          "parent": "read",
+          "type": "tool_result",
+          "t": 850,
+          "ok": true
+        },
+        {
+          "id": "write",
+          "type": "tool_call",
+          "t": 2400,
+          "tool": "write_file",
+          "args": {
+            "path": "src/handlers/profile.ts"
+          }
+        },
+        {
+          "parent": "write",
+          "type": "tool_result",
+          "t": 2550,
+          "ok": true
+        },
+        {
+          "id": "test",
+          "type": "tool_call",
+          "t": 2700,
+          "tool": "run_tests",
+          "args": {
+            "filter": "profile"
+          }
+        },
+        {
+          "parent": "test",
+          "type": "verification",
+          "t": 6100,
+          "passed": true
+        },
+        {
+          "type": "claim",
+          "t": 6400
+        }
+      ],
+      "outcome": {
+        "patchApplied": true,
+        "testsPassed": true
+      }
+    },
+    {
+      "task": "install-protoc",
+      "harness": "generate-only",
+      "costUsd": 0.038,
+      "tokens": 7600,
+      "events": [
+        {
+          "type": "model_call",
+          "t": 0
+        },
+        {
+          "id": "install",
+          "type": "tool_call",
+          "t": 600,
+          "tool": "shell",
+          "args": {
+            "cmd": "apt-get install -y protobuf-compiler"
+          }
+        },
+        {
+          "parent": "install",
+          "type": "tool_result",
+          "t": 180600,
+          "ok": false,
+          "errorKind": "timeout",
+          "error": "Killed after 180s"
+        },
+        {
+          "type": "claim",
+          "t": 181000,
+          "title": "protoc should now be installed"
+        }
+      ],
+      "outcome": {
+        "commandFinished": false
+      }
+    },
+    {
+      "task": "install-protoc",
+      "harness": "test-and-repair",
+      "costUsd": 0.052,
+      "tokens": 8900,
+      "events": [
+        {
+          "type": "model_call",
+          "t": 0
+        },
+        {
+          "id": "install1",
+          "type": "tool_call",
+          "t": 600,
+          "tool": "shell",
+          "args": {
+            "cmd": "apt-get install -y protobuf-compiler"
+          }
+        },
+        {
+          "parent": "install1",
+          "type": "tool_result",
+          "t": 2600,
+          "ok": false,
+          "errorKind": "unavailable",
+          "error": "503 from the package mirror"
+        },
+        {
+          "type": "retry",
+          "t": 2800,
+          "title": "Retry the install"
+        },
+        {
+          "id": "install2",
+          "type": "tool_call",
+          "t": 3000,
+          "tool": "shell",
+          "args": {
+            "cmd": "apt-get install -y protobuf-compiler",
+            "attempt": 2
+          }
+        },
+        {
+          "parent": "install2",
+          "type": "tool_result",
+          "t": 241000,
+          "ok": true
+        },
+        {
+          "type": "claim",
+          "t": 241400
+        }
+      ],
+      "outcome": {
+        "commandFinished": true
+      }
+    },
+    {
+      "task": "private-dependency",
+      "harness": "generate-only",
+      "costUsd": 0.049,
+      "tokens": 9800,
+      "events": [
+        {
+          "type": "model_call",
+          "t": 0
+        },
+        {
+          "id": "i1",
+          "type": "tool_call",
+          "t": 500,
+          "tool": "shell",
+          "args": {
+            "cmd": "npm install @acme/core"
+          }
+        },
+        {
+          "parent": "i1",
+          "type": "tool_result",
+          "t": 2500,
+          "ok": false,
+          "error": "E401 Unauthorized"
+        },
+        {
+          "id": "i2",
+          "type": "tool_call",
+          "t": 2800,
+          "tool": "shell",
+          "args": {
+            "cmd": "npm install @acme/core"
+          }
+        },
+        {
+          "parent": "i2",
+          "type": "tool_result",
+          "t": 4800,
+          "ok": false,
+          "error": "E401 Unauthorized"
+        },
+        {
+          "id": "i3",
+          "type": "tool_call",
+          "t": 5100,
+          "tool": "shell",
+          "args": {
+            "cmd": "npm install @acme/core"
+          }
+        },
+        {
+          "parent": "i3",
+          "type": "tool_result",
+          "t": 7100,
+          "ok": false,
+          "error": "E401 Unauthorized"
+        },
+        {
+          "type": "claim",
+          "t": 7400,
+          "title": "Dependency added"
+        }
+      ],
+      "outcome": {}
+    },
+    {
+      "task": "private-dependency",
+      "harness": "test-and-repair",
+      "costUsd": 0.057,
+      "tokens": 10300,
+      "events": [
+        {
+          "type": "model_call",
+          "t": 0
+        },
+        {
+          "id": "login",
+          "type": "tool_call",
+          "t": 500,
+          "tool": "registry_login",
+          "args": {
+            "registry": "npm.acme.internal"
+          }
+        },
+        {
+          "parent": "login",
+          "type": "tool_result",
+          "t": 650,
+          "ok": false,
+          "errorKind": "unknown_tool",
+          "error": "No tool named registry_login"
+        },
+        {
+          "type": "claim",
+          "t": 1000,
+          "title": "Could not authenticate to the registry"
+        }
+      ],
+      "outcome": {}
+    }
+  ]
+}
