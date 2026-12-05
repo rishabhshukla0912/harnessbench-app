@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { configDiff, parseRunsFile, type RunsFile } from "./ingest.ts";
+import { BROWSER_STORAGE_CHARS, configDiff, parseRunsFile, storedChars, type RunsFile } from "./ingest.ts";
 import { summarize } from "./metrics.ts";
 import { SAMPLE_RUNS } from "./sample-runs.ts";
 import type { Experiment, GraderCheck } from "./types.ts";
@@ -289,5 +289,20 @@ describe("validation", () => {
     const data = { a: big, b: big, c: big, d: big, e: big };
     const events = Array.from({ length: 2000 }, (_, t) => ({ type: "model_call" as const, t, data }));
     assert.match(loadError(file(check, pair(events))), /too large/);
+  });
+
+  it("reads files of any size when the caller lifts the limit", () => {
+    const big = "x".repeat(500);
+    const data = { a: big, b: big, c: big, d: big, e: big };
+    const events = Array.from({ length: 2000 }, (_, t) => ({ type: "model_call" as const, t, data }));
+    const result = parseRunsFile(file(check, pair(events)), NOW, { maxChars: Infinity });
+    assert.ok("experiment" in result);
+    assert.ok(storedChars(result.experiment) > BROWSER_STORAGE_CHARS);
+  });
+
+  it("applies a smaller limit when asked", () => {
+    const result = parseRunsFile(file(check, pair([])), NOW, { maxChars: 100 });
+    assert.ok("error" in result);
+    assert.match(result.error, /limit 0.0001 MB/);
   });
 });

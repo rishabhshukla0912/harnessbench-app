@@ -21,8 +21,16 @@ import type {
  */
 export const RUNS_KIND = "harnessbench-runs";
 
-/** Browser storage is a few megabytes. Leave room for the rest of the workspace. */
-const MAX_STORED_CHARS = 2_500_000;
+/**
+ * Browser storage is a few megabytes. Leave room for the rest of the workspace. The app's import
+ * applies this limit; the command-line tools read files of any size (`maxChars: Infinity`).
+ */
+export const BROWSER_STORAGE_CHARS = 2_500_000;
+
+export type ParseOptions = {
+  /** Refuse an experiment larger than this, in characters of JSON. Default: BROWSER_STORAGE_CHARS. */
+  maxChars?: number;
+};
 
 const ERROR_KINDS = ["timeout", "unavailable", "unknown_tool", "invalid_args", "invalid_result", "budget", "step_limit"] as const;
 type ErrorKind = (typeof ERROR_KINDS)[number];
@@ -135,7 +143,12 @@ type ParsedEvent = ParsedRun["events"][number];
 /** An event after import: our id, its place in the trace, and its tool (inherited from the parent call if absent). */
 type Step = { id: string; index: number; tool: string | undefined; source: ParsedEvent };
 
-export function parseRunsFile(raw: unknown, now: string = new Date().toISOString()): { experiment: Experiment } | { error: string } {
+export function parseRunsFile(
+  raw: unknown,
+  now: string = new Date().toISOString(),
+  options: ParseOptions = {},
+): { experiment: Experiment } | { error: string } {
+  const maxChars = options.maxChars ?? BROWSER_STORAGE_CHARS;
   const parsed = fileSchema.safeParse(raw);
   if (!parsed.success) return { error: `This runs file does not match the format. ${describeIssues(parsed.error.issues)}` };
   const file = parsed.data;
@@ -190,13 +203,20 @@ export function parseRunsFile(raw: unknown, now: string = new Date().toISOString
     tasks,
     harnesses,
   };
-  const size = JSON.stringify(experiment).length;
-  if (size > MAX_STORED_CHARS) {
-    return {
-      error: `This file is too large to keep in the browser (${(size / 1_000_000).toFixed(1)} MB after import, limit ${MAX_STORED_CHARS / 1_000_000} MB). Split it, or trim event args and data.`,
-    };
+  if (Number.isFinite(maxChars)) {
+    const size = storedChars(experiment);
+    if (size > maxChars) {
+      return {
+        error: `This file is too large to keep in the browser (${(size / 1_000_000).toFixed(1)} MB after import, limit ${maxChars / 1_000_000} MB). Split it, or trim event args and data. The command-line tools read it as it is.`,
+      };
+    }
   }
   return { experiment };
+}
+
+/** How much browser storage an imported experiment takes, in characters of JSON. */
+export function storedChars(experiment: Experiment): number {
+  return JSON.stringify(experiment).length;
 }
 
 function describeIssues(issues: z.ZodError["issues"]): string {
