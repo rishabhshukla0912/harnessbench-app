@@ -1,7 +1,7 @@
 /**
  * Builds packages/verdict: the verdict engine and its JSON CLI as plain JavaScript with type
  * declarations, so other projects (harnesskit, CI jobs) can install it instead of vendoring a copy.
- * `npm run build:verdict`, then `npm pack ./packages/verdict` to check, `npm publish ./packages/verdict` to release.
+ * `npm run build:verdict`, then `npm run check:verdict-pack`. Releasing is in packages/verdict/RELEASING.md.
  */
 import { execFileSync } from "node:child_process";
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -24,5 +24,4 @@ if (manifest.version !== ENGINE_VERSION) {
   throw new Error(`packages/verdict/package.json is ${manifest.version} but ENGINE_VERSION is ${ENGINE_VERSION}`);
 }
 copyFileSync(`${root}LICENSE`, `${pkg}LICENSE`);
-copyFileSync(`${root}docs/verdict-engine.md`, `${pkg}README.md`);
 process.stdout.write(`built ${pkg}dist (engine ${ENGINE_VERSION})\n`);

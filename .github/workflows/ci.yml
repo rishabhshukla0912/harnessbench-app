@@ -26,4 +26,4 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run build:verdict
-      - run: npm pack --dry-run ./packages/verdict
+      - run: npm run check:verdict-pack

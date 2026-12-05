@@ -1,5 +1,5 @@
 /**
- * Adapter metrics: recovery rate, unbiased pass@k, tool-call accuracy and efficiency.
+ * Adapter metrics: recovery rate, unbiased pass@k, tool-call accuracy, efficiency and hallucination rate.
  * Ported from keel (src/lib/eval/engine.ts), which measured base vs fine-tuned
  * adapter runs. Here they read the same trace fields the rest of the app reads,
  * so they work on any imported runs file. keel's live-endpoint proxy is not ported.
@@ -37,6 +37,12 @@ export type AdapterMetrics = {
    * `tokens` optional and the importer reads a missing value as 0, so a partial count would inflate it.
    */
   efficiency: { runs: number; passed: number; tokens: number; perThousandTokens: number | null };
+  /**
+   * keel's hallucination rate: runs that called an unregistered tool or that the file marks
+   * `outcome.hallucinated`, over all runs. `judged` counts runs whose file reported the field;
+   * with none judged, only unknown-tool calls are counted, so the rate is a lower bound.
+   */
+  hallucination: { runs: number; hallucinated: number; judged: number; rate: number | null };
 };
 
 const isTool = (event: TraceEvent) => event.type === "tool_call" || event.type === "tool_result";
@@ -58,6 +64,17 @@ export function runRecovered(run: ExecutionRun): { sawToolError: boolean; recove
     .slice(first + 1)
     .some((event) => isTool(event) && event.payload.ok === true);
   return { sawToolError: true, recovered: laterOk && run.evaluation.passed };
+}
+
+/**
+ * keel's rule: a run hallucinated when it called a tool the harness does not register, or when its
+ * grader judged the answer ungrounded (keel: a grounding task whose verifier failed).
+ */
+export function runHallucinated(run: ExecutionRun): boolean {
+  return (
+    run.hallucinated === true ||
+    run.events.some((event) => isTool(event) && event.payload.errorKind === "unknown_tool")
+  );
 }
 
 /** Tool calls in a run and how many were accurate. A result with no call in the trace counts as its own call. */
@@ -100,7 +117,11 @@ export function adapterMetrics(
   let passed = 0;
   let tokens = 0;
   let tokensMissing = false;
+  let hallucinated = 0;
+  let judged = 0;
   for (const run of mine) {
+    if (runHallucinated(run)) hallucinated += 1;
+    if (typeof run.hallucinated === "boolean") judged += 1;
     if (run.evaluation.passed) passed += 1;
     tokens += run.tokens;
     if (!(run.tokens > 0)) tokensMissing = true;
@@ -131,6 +152,12 @@ export function adapterMetrics(
       passed,
       tokens,
       perThousandTokens: mine.length && !tokensMissing ? (passed * 1000) / tokens : null,
+    },
+    hallucination: {
+      runs: mine.length,
+      hallucinated,
+      judged,
+      rate: mine.length ? hallucinated / mine.length : null,
     },
   };
 }

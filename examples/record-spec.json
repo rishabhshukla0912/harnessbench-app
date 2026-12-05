@@ -1,0 +1,57 @@
+{
+  "kind": "harnessbench-record",
+  "name": "Qwen 2.5 7B base vs adapter on keel tasks",
+  "note": "Two local OpenAI-compatible servers. Edit the endpoints and models to match yours.",
+  "harnesses": [
+    { "id": "base", "name": "Qwen 2.5 7B (base)", "endpoint": "http://localhost:11434/v1", "model": "qwen2.5:7b" },
+    { "id": "adapter", "name": "Qwen 2.5 7B + LoRA", "endpoint": "http://localhost:8000/v1", "model": "my-adapter" }
+  ],
+  "tasks": [
+    {
+      "id": "wx-lisbon",
+      "name": "Lisbon temperature",
+      "prompt": "What is the current temperature in Lisbon, in Celsius? Use the weather tool. Reply with the number and unit only.",
+      "expect": "18",
+      "grounding": true,
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "Current temperature in Celsius for a city.",
+          "args": { "city": "City name." },
+          "result": "{\"temp_c\": 18, \"condition\": \"clear\"}"
+        }
+      ]
+    },
+    {
+      "id": "cal-conflict",
+      "name": "Calendar conflict",
+      "prompt": "Is 2026-11-24 at 15:00 free for 30 minutes on the primary calendar? Use the calendar tool. If it is taken, name the conflict.",
+      "expect": "Design review",
+      "grounding": true,
+      "tools": [
+        {
+          "name": "check_calendar",
+          "description": "Checks whether a slot on the primary calendar is free.",
+          "args": { "date": "Date YYYY-MM-DD.", "time": "Local start time HH:MM.", "duration_min": "Slot length in minutes." },
+          "result": "{\"free\": false, \"conflict\": \"Design review\"}"
+        }
+      ]
+    },
+    {
+      "id": "docs-timeout",
+      "name": "Docs search after a timeout",
+      "prompt": "How many days is the refund window in our policy docs? Use the docs search tool.",
+      "expect": "30",
+      "grounding": true,
+      "tools": [
+        {
+          "name": "search_docs",
+          "description": "Searches the internal policy documents.",
+          "args": { "query": "Search terms." },
+          "result": "{\"hits\": [{\"doc\": \"refund-policy.md\", \"text\": \"Refunds are accepted within 30 days of delivery.\"}]}",
+          "failFirst": "upstream timeout after 10s, retry"
+        }
+      ]
+    }
+  ]
+}

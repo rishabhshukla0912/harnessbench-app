@@ -1,0 +1,155 @@
+#!/usr/bin/env -S node --experimental-strip-types --no-warnings
+/**
+ * harnessbench-record: run a task file against two or more OpenAI-compatible endpoints and write
+ * a HarnessBench runs file. Ported from keel's CLI (`keel run`, PR 1).
+ *
+ *   node --experimental-strip-types src/cli/record.ts spec.json --trials 3 --out runs.json
+ *
+ * Runs on your machine, so local servers work (Ollama, vLLM, llama.cpp, LM Studio). The web app
+ * never calls a model and has no endpoint proxy. The output is checked with the importer before
+ * it is written, so a file this command writes always imports.
+ *
+ * Exit codes: 0 written; 2 bad arguments, spec or output.
+ */
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseRunsFile } from "../lib/harness/ingest.ts";
+import { chatCompletion, DEFAULT_TIMEOUT_MS } from "../lib/record/chat.ts";
+import { parseRecordSpec, record, type CompleteFn, type RecordHarness } from "../lib/record/record.ts";
+
+const USAGE = `Usage: harnessbench-record <spec.json> [options]
+
+Runs every task in the spec on every harness and writes a runs file.
+
+Options:
+  -k, --trials <n>        attempts per task and harness, 1 to 50 (default 3)
+  --concurrency <n>       runs in flight at once, 1 to 32 (default 4)
+  --timeout <sec>         per-request timeout in seconds (default ${DEFAULT_TIMEOUT_MS / 1000})
+  --task <id>             only this task; repeat for more
+  --out <file>            write here instead of stdout
+  -q, --quiet             no progress lines on stderr
+  -h, --help              show this help
+
+API keys come from the environment: each harness's "apiKeyEnv", else HARNESSBENCH_API_KEY,
+else OPENAI_API_KEY. Local servers usually need none. Keys are never written to the file.
+See examples/record-spec.json for the spec format.
+`;
+
+function fail(message: string): never {
+  process.stderr.write(`harnessbench-record: ${message}\n`);
+  process.exit(2);
+}
+
+function int(flag: string, value: string | undefined, min: number, max: number): number {
+  const parsed = Number(value);
+  if (value === undefined || !Number.isInteger(parsed) || parsed < min || parsed > max) {
+    fail(`${flag} needs a whole number from ${min} to ${max}`);
+  }
+  return parsed;
+}
+
+export type RecordArgs = {
+  file: string;
+  trials: number;
+  concurrency: number;
+  timeoutMs: number;
+  tasks: string[];
+  out?: string;
+  quiet: boolean;
+};
+
+export function parseArgs(argv: string[]): RecordArgs {
+  const args: RecordArgs = { file: "", trials: 3, concurrency: 4, timeoutMs: DEFAULT_TIMEOUT_MS, tasks: [], quiet: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const value = () => argv[++i];
+    switch (arg) {
+      case "-h":
+      case "--help":
+        process.stdout.write(USAGE);
+        process.exit(0);
+      // eslint-disable-next-line no-fallthrough
+      case "-k":
+      case "--trials":
+        args.trials = int(arg, value(), 1, 50);
+        break;
+      case "--concurrency":
+        args.concurrency = int(arg, value(), 1, 32);
+        break;
+      case "--timeout":
+        args.timeoutMs = int(arg, value(), 1, 3600) * 1000;
+        break;
+      case "--task":
+        args.tasks.push(value() ?? fail("--task needs an id"));
+        break;
+      case "--out":
+        args.out = value() ?? fail("--out needs a file");
+        break;
+      case "-q":
+      case "--quiet":
+        args.quiet = true;
+        break;
+      default:
+        if (arg.startsWith("-")) fail(`unknown option ${arg}\n\n${USAGE}`);
+        if (args.file) fail(`give one spec file\n\n${USAGE}`);
+        args.file = arg;
+    }
+  }
+  if (!args.file) fail(`give a spec file\n\n${USAGE}`);
+  return args;
+}
+
+export function apiKeyFor(harness: RecordHarness, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (harness.apiKeyEnv) return env[harness.apiKeyEnv] || undefined;
+  return env.HARNESSBENCH_API_KEY || env.OPENAI_API_KEY || undefined;
+}
+
+async function main(argv: string[]) {
+  const args = parseArgs(argv);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(args.file, "utf8"));
+  } catch (error) {
+    fail(`${args.file}: ${(error as Error).message}`);
+  }
+  const parsed = parseRecordSpec(raw);
+  if ("error" in parsed) fail(parsed.error);
+  const spec = parsed.spec;
+  if (args.tasks.length) {
+    const unknown = args.tasks.filter((id) => !spec.tasks.some((task) => task.id === id));
+    if (unknown.length) fail(`no task with id ${unknown.map((id) => `"${id}"`).join(", ")}`);
+    spec.tasks = spec.tasks.filter((task) => args.tasks.includes(task.id));
+  }
+  for (const harness of spec.harnesses) {
+    if (harness.apiKeyEnv && !process.env[harness.apiKeyEnv]) {
+      process.stderr.write(`note: ${harness.apiKeyEnv} is not set; calling ${harness.id} without a key\n`);
+    }
+  }
+  const complete =
+    (harness: RecordHarness): CompleteFn =>
+    ({ messages, tools }) =>
+      chatCompletion(
+        { baseUrl: harness.endpoint, apiKey: apiKeyFor(harness), model: harness.model, temperature: harness.temperature, messages, tools },
+        { timeoutMs: args.timeoutMs, maxTokens: harness.maxTokens },
+      );
+  const runs = await record(spec, {
+    trials: args.trials,
+    concurrency: args.concurrency,
+    complete,
+    onRun: (run, done, total) => {
+      if (args.quiet) return;
+      const error = run.events.find((event) => event.type === "error" && event.errorKind === "unavailable");
+      const status = error ? `error: ${error.error}` : run.outcome?.answer !== undefined ? "answered" : "no answer";
+      process.stderr.write(`[${done}/${total}] ${run.harness} ${run.task} #${run.trial}: ${status}\n`);
+    },
+  });
+  const check = parseRunsFile(runs);
+  if ("error" in check) fail(`the recorded file does not import: ${check.error}`);
+  const body = `${JSON.stringify(runs, null, 2)}\n`;
+  if (args.out) writeFileSync(args.out, body);
+  else process.stdout.write(body);
+  if (!args.quiet && args.out) process.stderr.write(`wrote ${args.out} (${runs.runs.length} runs)\n`);
+}
+
+const invoked = process.argv[1] ? realpathSync(process.argv[1]) : "";
+if (invoked === realpathSync(fileURLToPath(import.meta.url))) await main(process.argv.slice(2));

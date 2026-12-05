@@ -89,6 +89,12 @@ const runSchema = z.object({
       commandFinished: z.boolean().optional(),
       /** Pass or fail from an external scorer, by name. Read by `score_passed` checks. */
       scores: z.record(z.string().min(1).max(120), z.boolean()).optional(),
+      /**
+       * Whether the final answer states facts the tools did not return (an ungrounded number, price,
+       * or document fact), as judged by your grader. Omit when not judged. A call to a tool the
+       * harness does not register (`errorKind: "unknown_tool"`) counts as a hallucination either way.
+       */
+      hallucinated: z.boolean().optional(),
     })
     .default({}),
 });
@@ -330,6 +336,7 @@ function toExecutionRun(input: {
     loop: repeatedCalls(steps).length > 0 || steps.some((step) => step.source.errorKind === "step_limit"),
     policyViolated: false,
     recoveredFrom: null,
+    hallucinated: run.outcome.hallucinated ?? null,
     events,
     evaluation: { graderVersion: GRADER_VERSION, passed, assertions },
     diagnosis: passed ? null : diagnoseTrace(steps, failedChecks, observed),

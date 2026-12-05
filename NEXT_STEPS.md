@@ -7,10 +7,10 @@
 
 ## Open
 
-1. **Make runs files easy to produce.** Done: the Inspect AI log importer (`src/cli/import-inspect.ts`, also in the app for `.json` logs) and the JSON Schema (`schema/runs.schema.json`). Open: a small recorder for agents that do not use Inspect.
+1. **Make runs files easy to produce.** Done: the Inspect AI log importer (`src/cli/import-inspect.ts`, also in the app for `.json` logs) and the JSON Schema (`schema/runs.schema.json`). Also done: `npm run record` (keel's CLI, ported) records OpenAI-compatible endpoints on scripted tool tasks. Open: a small recorder library for agents with their own tool loop.
 2. **More importers.** Langfuse or OpenTelemetry traces next. Auto-instrumentation for frameworks such as LangGraph waits until someone uses the plain recorder on a real agent.
 3. **Policy in the runs format.** Add a way to report a policy violation, such as an `error` event with `errorKind: "policy"` or a run-level field. Then the policy row can come back for imported runs.
 4. **One diagnosis code path.** The simulator still diagnoses from `reason` tags it plants itself. Have the engine emit `ok` and `errorKind` like a real trace does, and run the same `diagnoseTrace` rules on both.
 5. **Paired tests on cost and latency.** Today they are shown, not tested.
 6. **Storage.** Imported runs live in browser storage, about 2.5 MB per file. Add server-side storage only after real users need to share results.
-7. **Publish the verdict engine.** `npm run build:verdict` builds `packages/verdict`, and CI packs it. Publishing to npm is the owner's call. Once it is published, harnesskit can depend on it instead of vendoring a copy.
+7. **Publish the verdict engine.** `npm run build:verdict` builds `packages/verdict`, and CI installs the packed tarball into a fresh project and checks it (`npm run check:verdict-pack`). The package has its own README, CHANGELOG and `packages/verdict/RELEASING.md`. Publishing to npm is the owner's call. Once it is published, harnesskit can depend on it instead of vendoring a copy.

@@ -13,12 +13,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --no-warnings --test src/lib/harness/*.test.ts src/lib/verdict/*.test.ts src/cli/*.test.ts scripts/*.test.ts",
+    "test": "node --experimental-strip-types --no-warnings --test src/lib/harness/*.test.ts src/lib/verdict/*.test.ts src/lib/record/*.test.ts src/cli/*.test.ts scripts/*.test.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "schema": "node --experimental-strip-types --no-warnings scripts/runs-schema.ts",
     "import:inspect": "node --experimental-strip-types --no-warnings src/cli/import-inspect.ts",
+    "record": "node --experimental-strip-types --no-warnings src/cli/record.ts",
     "build:verdict": "node --experimental-strip-types --no-warnings scripts/build-verdict.ts",
+    "check:verdict-pack": "node --experimental-strip-types --no-warnings scripts/verdict-pack-check.ts",
     "power": "node --experimental-strip-types --no-warnings src/cli/power.ts"
   },
   "overrides": {
