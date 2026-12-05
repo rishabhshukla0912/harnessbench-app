@@ -353,7 +353,8 @@ function toExecutionRun(input: {
     tokens: run.tokens ?? 0,
     toolCalls: steps.filter((step) => step.source.type === "tool_call").length,
     retries: steps.filter((step) => step.source.type === "retry").length,
-    loop: repeatedCalls(steps).length > 0 || steps.some((step) => step.source.errorKind === "step_limit"),
+    // A step-limit stop is not a loop by itself; it is its own failure category (run_limit).
+    loop: repeatedCalls(steps).length > 0,
     policyViolated: false,
     recoveredFrom: null,
     hallucinated: run.outcome.hallucinated ?? null,
@@ -483,8 +484,8 @@ const KIND_CATEGORY: Record<ErrorKind, FailureCategory> = {
   unknown_tool: "tool_selection",
   invalid_args: "tool_argument",
   invalid_result: "tool_argument",
-  budget: "policy",
-  step_limit: "retry_loop",
+  budget: "run_limit",
+  step_limit: "run_limit",
 };
 
 function kindSummary(kind: ErrorKind, tool: string | undefined): string {

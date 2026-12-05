@@ -209,6 +209,18 @@ describe("diagnosis", () => {
     assert.equal(run.loop, true);
   });
 
+  it("a step-limit stop is its own category, not a loop", () => {
+    const run = first(
+      file(
+        [{ type: "tests_passed" }],
+        pair([{ type: "model_call", t: 1 }, { type: "error", t: 2, errorKind: "step_limit" }], { testsPassed: false }),
+      ),
+    );
+    assert.equal(run.diagnosis?.category, "run_limit");
+    assert.equal(run.diagnosis?.summary, "The run hit its step limit.");
+    assert.equal(run.loop, false);
+  });
+
   it("a budget stop outranks everything else", () => {
     const run = first(
       file(
@@ -219,7 +231,7 @@ describe("diagnosis", () => {
         ]),
       ),
     );
-    assert.equal(run.diagnosis?.category, "policy");
+    assert.equal(run.diagnosis?.category, "run_limit");
   });
 
   it("does not blame an error the agent recovered from", () => {

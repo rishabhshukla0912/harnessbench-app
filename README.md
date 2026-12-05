@@ -109,7 +109,7 @@ That fragment shows the shape. A real file needs a run for every task on every h
 - A tool counts as called only when a call or result for it says `ok: true`.
 - A check whose outcome the file does not report fails as *not reported*. Nothing is assumed, and no cause is invented for it.
 - The diagnosis tries rules in order, and each rule cites the events it matched:
-  1. A budget or step-limit stop.
+  1. A budget or step-limit stop. It has its own category, *Step or budget limit*, and does not count as a loop.
   2. A cause tied to the failed check: an unknown tool, a failure that never recovered, a missing call, finishing after red tests, finishing with no test run, or green agent tests with red hidden tests.
   3. Three identical calls.
   4. Any error that never recovered.

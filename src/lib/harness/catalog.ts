@@ -89,6 +89,10 @@ export const FAILURE_META: Record<
     label: "Policy",
     hint: "A budget or control rule stopped the run.",
   },
+  run_limit: {
+    label: "Step or budget limit",
+    hint: "The run stopped on its step limit or budget before it finished. Not a loop unless the trace also repeats a call.",
+  },
   insufficient_evidence: {
     label: "Insufficient evidence",
     hint: "The trace does not support a root cause. Do not invent one.",

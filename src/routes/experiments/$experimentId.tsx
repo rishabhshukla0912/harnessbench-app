@@ -6,7 +6,8 @@ import { PageHeader, Panel, Pill, Button } from "@/components/bits";
 import { FAILURE_META, INJECTION_META } from "@/lib/harness/catalog";
 import { experimentTasks, suiteById, versionNames } from "@/lib/harness/data";
 import { downloadFile, experimentBundle, experimentReport, fileSlug } from "@/lib/harness/export";
-import { configDiff } from "@/lib/harness/diff";
+import { configDiff, NOT_SET } from "@/lib/harness/diff";
+import { cn } from "@/lib/cn";
 import {
   baselineComparisons,
   evidenceSentence,
@@ -349,7 +350,7 @@ function HarnessDiff({ harnesses }: { harnesses: ImportedHarness[] }) {
           : supplied < harnesses.length
             ? "Some harnesses came without a config. Their column reads as missing."
             : rows.length
-              ? "Config paths whose values differ. Anything not listed is the same in every harness."
+              ? "Config paths whose values differ. Anything not listed is the same in every harness. Paths some harness does not set come last: not set means unknown, not a change."
               : "The configs are identical. Any difference in outcome comes from something the configs do not record."}
       </p>
       {rows.length ? (
@@ -373,7 +374,7 @@ function HarnessDiff({ harnesses }: { harnesses: ImportedHarness[] }) {
                   {row.values.map((value, index) => (
                     <td
                       key={harnesses[index].versionId}
-                      className="px-4 py-3 font-mono text-xs break-all"
+                      className={cn("px-4 py-3 font-mono text-xs break-all", value === NOT_SET && "italic text-faint")}
                       title={value.length > CELL_MAX ? value.slice(0, 2000) : undefined}
                     >
                       {value.length > CELL_MAX ? `${value.slice(0, CELL_MAX - 1)}…` : value}
