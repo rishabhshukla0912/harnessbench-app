@@ -6,6 +6,7 @@ import { INJECTION_META } from "@/lib/harness/catalog";
 import { suiteById, versionNames } from "@/lib/harness/data";
 import { downloadFile, workspaceBundle } from "@/lib/harness/export";
 import { SAMPLE_RUNS } from "@/lib/harness/sample-runs";
+import { importInspectLogs, isInspectLog } from "@/lib/harness/inspect-import";
 import { formatWhen, harnessName, pct, spreadText, summarize } from "@/lib/harness/metrics";
 import { useBench } from "@/lib/harness/store";
 
@@ -137,25 +138,54 @@ function WorkspaceTools() {
         <input
           ref={fileRef}
           type="file"
-          accept="application/json,.json"
+          accept="application/json,.json,.eval"
+          multiple
           className="hidden"
           onChange={(event) => {
-            const file = event.target.files?.[0];
+            const files = [...(event.target.files ?? [])];
             event.target.value = "";
-            if (!file) return;
-            void file.text().then((text) => {
+            if (!files.length) return;
+            if (files.some((file) => file.name.endsWith(".eval"))) {
+              setNotice(
+                "The browser reads Inspect logs as .json. Convert .eval logs first (inspect log convert --to json), or use the import-inspect command.",
+              );
+              return;
+            }
+            void Promise.all(files.map((file) => file.text())).then((texts) => {
+              let parsed: unknown[];
               try {
-                setNotice(importBundle(JSON.parse(text)));
+                parsed = texts.map((text) => JSON.parse(text));
               } catch {
                 setNotice("That file is not JSON.");
+                return;
               }
+              if (parsed.some(isInspectLog)) {
+                if (!parsed.every(isInspectLog)) {
+                  setNotice("Import Inspect logs on their own, one log per harness.");
+                  return;
+                }
+                const result = importInspectLogs(parsed);
+                if ("error" in result) {
+                  setNotice(result.error);
+                  return;
+                }
+                const message = importBundle(result.runs);
+                setNotice(result.dropped.length ? `${message} ${result.dropped.join(" ")}` : message);
+                return;
+              }
+              if (parsed.length > 1) {
+                setNotice("Choose one file, or two or more Inspect logs.");
+                return;
+              }
+              setNotice(importBundle(parsed[0]));
             });
           }}
         />
       </div>
       <p className="mt-3 text-sm text-muted">
-        Import takes a workspace export, or a runs file recorded from your own agent: tasks with their checks, harnesses
-        with their configs, and one trace per attempt. The sample shows the format.
+        Import takes a workspace export, a runs file recorded from your own agent (tasks with their checks, harnesses
+        with their configs, and one trace per attempt; the sample shows the format), or two or more Inspect AI logs in
+        .json form, one per harness.
       </p>
       {notice ? <p className="mt-2 text-sm" role="status">{notice}</p> : null}
     </div>

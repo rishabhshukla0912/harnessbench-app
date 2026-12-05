@@ -118,6 +118,9 @@ const fileSchema = z.object({
   runs: z.array(runSchema).min(1).max(5000),
 });
 
+/** The runs file shape. `schema/runs.schema.json` is generated from it (npm run schema). */
+export const runsFileSchema = fileSchema;
+
 export type RunsFile = z.input<typeof fileSchema>;
 type ParsedFile = z.output<typeof fileSchema>;
 type ParsedRun = ParsedFile["runs"][number];

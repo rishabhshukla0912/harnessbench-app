@@ -188,7 +188,7 @@ describe("verdict", () => {
     assert.equal(v.harnesses[1].passRate, 0.75);
   });
 
-  it("repeats: one task counts once, method is sign", () => {
+  it("repeats: one task counts once, method is permutation", () => {
     const v = verdict({
       results: results({
         base: { a: [true, false, false], b: [true, true, true] },
@@ -196,7 +196,7 @@ describe("verdict", () => {
       }),
     });
     const [c] = v.comparisons;
-    assert.equal(c.method, "sign");
+    assert.equal(c.method, "permutation");
     assert.equal(c.candidateBetter, 1);
     assert.equal(c.same, 1);
     assert.equal(v.harnesses[0].attempts, 6);

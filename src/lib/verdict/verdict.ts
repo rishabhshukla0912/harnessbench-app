@@ -13,11 +13,12 @@ import {
   type Interval,
   type IntervalMethod,
 } from "./bootstrap.ts";
-import { ALPHA, holm, moreDisagreementsNeeded, signTestP } from "./paired-test.ts";
+import { ALPHA, holm, moreDisagreementsNeeded, signFlipPermutationP, signTestP } from "./paired-test.ts";
+import { createRng } from "./rng.ts";
 
 export const VERDICT_KIND = "harnessbench-verdict";
 export const VERDICT_INPUT_KIND = "harnessbench-verdict-input";
-export const ENGINE_VERSION = "1.0.0";
+export const ENGINE_VERSION = "1.1.0";
 
 /** One attempt of one task by one harness. */
 export type AttemptResult = {
@@ -83,8 +84,12 @@ export type Comparison = {
   candidateBetter: number;
   baselineBetter: number;
   same: number;
-  /** Exact McNemar with one attempt per task; a sign test over per-task pass rates with repeats. */
-  method: "mcnemar" | "sign";
+  /**
+   * Exact McNemar with one attempt per task. With repeats, a sign-flip permutation test on the
+   * per-task differences in pass rate, so a task that moves from 0/4 to 4/4 counts for more than
+   * one that moves from 2/4 to 3/4. Both are the same test: with ±1 differences they agree exactly.
+   */
+  method: "mcnemar" | "permutation";
   p: number;
   /** Holm-adjusted when there is more than one candidate, otherwise equal to `p`. */
   pAdjusted: number;
@@ -257,7 +262,12 @@ export function verdict(input: VerdictInput): Verdict {
       else if (pair.baseline > pair.candidate) baselineBetter += 1;
       return pair;
     });
-    const p = signTestP(candidateBetter, baselineBetter);
+    const p = repeated
+      ? signFlipPermutationP(
+          pairs.map((pair) => pair.candidate - pair.baseline),
+          { next: createRng(seed).next },
+        ).p
+      : signTestP(candidateBetter, baselineBetter);
     const paired = pairedTaskBootstrap(pairs, boot);
     const sharedSet = new Set(shared);
     const bt = meanTokens(baseMap, sharedSet);
@@ -316,7 +326,7 @@ export function verdict(input: VerdictInput): Verdict {
       candidateBetter: item.candidateBetter,
       baselineBetter: item.baselineBetter,
       same: item.shared.length - item.candidateBetter - item.baselineBetter,
-      method: item.repeated ? "sign" : "mcnemar",
+      method: item.repeated ? "permutation" : "mcnemar",
       p: item.p,
       pAdjusted,
       significant: pAdjusted < alpha,
@@ -334,9 +344,9 @@ export function verdict(input: VerdictInput): Verdict {
     };
   });
 
-  if (comparisons.some((comparison) => comparison.method === "sign")) {
+  if (comparisons.some((comparison) => comparison.method === "permutation")) {
     notes.push(
-      "With repeats, each task counts once: a task is a win for the side with the higher pass rate, and ties are dropped from the sign test.",
+      "With repeats, each task counts once, by its difference in pass rate. The p-value is a two-sided sign-flip permutation test on those differences. Tasks with no difference carry no weight.",
     );
   }
   notes.push("The verdict covers the tasks in the input only.");

@@ -396,7 +396,7 @@ function Evidence({ comparisons, name }: { comparisons: PairedComparison[]; name
       <h2 className="mt-8 text-xl font-semibold">Is the difference real?</h2>
       <p className="mt-1 max-w-3xl text-sm text-muted">
         Every harness ran the same tasks, so only the tasks where they disagree count as evidence. The test is a paired one:
-        exact McNemar with one attempt per task, a sign test over per-task pass rates with repeats. Below p = 0.05 the
+        exact McNemar with one attempt per task, a sign-flip permutation test on per-task pass-rate differences with repeats. Below p = 0.05 the
         difference is unlikely to be chance. At least 6 disagreeing tasks, all one way, are needed to get there. With
         more than one candidate, p is Holm-adjusted so that one lucky comparison does not read as a win. The result covers
         these tasks only.
