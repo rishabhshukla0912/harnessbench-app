@@ -19,6 +19,7 @@
     "schema": "node --experimental-strip-types --no-warnings scripts/runs-schema.ts",
     "import:inspect": "node --experimental-strip-types --no-warnings src/cli/import-inspect.ts",
     "record": "node --experimental-strip-types --no-warnings src/cli/record.ts",
+    "report": "node --experimental-strip-types --no-warnings src/cli/report.ts",
     "build:verdict": "node --experimental-strip-types --no-warnings scripts/build-verdict.ts",
     "check:verdict-pack": "node --experimental-strip-types --no-warnings scripts/verdict-pack-check.ts",
     "power": "node --experimental-strip-types --no-warnings src/cli/power.ts"

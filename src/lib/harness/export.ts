@@ -1,9 +1,9 @@
-import { GRADER_VERSION } from "./catalog";
-import { parseRunsFile, RUNS_KIND } from "./ingest";
-import type { BenchTask, Experiment, HarnessConfig, LabRun } from "./types";
-import { adapterMetrics } from "./adapter-metrics";
-import { baselineComparisons, evidenceSentence, type ColumnSummary } from "./metrics";
-import { formatP } from "./stats";
+import { GRADER_VERSION } from "./catalog.ts";
+import { parseRunsFile, RUNS_KIND } from "./ingest.ts";
+import type { BenchTask, Experiment, HarnessConfig, LabRun } from "./types.ts";
+import { adapterMetrics } from "./adapter-metrics.ts";
+import { baselineComparisons, evidenceSentence, type ColumnSummary } from "./metrics.ts";
+import { formatP } from "./stats.ts";
 
 export type WorkspaceBundle = {
   kind: "harnessbench-workspace";
