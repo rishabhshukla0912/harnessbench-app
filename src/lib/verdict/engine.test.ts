@@ -215,6 +215,39 @@ describe("verdict", () => {
     assert.equal(y.significant, y.pAdjusted < 0.05);
   });
 
+  it("all pairs: every pair once, Holm across all of them", () => {
+    const tasks = Array.from({ length: 12 }, (_, i) => `t${i}`);
+    const make = (passing: number) => Object.fromEntries(tasks.map((t, i) => [t, [i < passing]]));
+    const input = { results: results({ base: make(2), x: make(9), y: make(4) }) };
+    const all = verdict({ ...input, pairs: "all" });
+    assert.deepEqual(
+      all.comparisons.map((c) => `${c.candidate} vs ${c.baseline}`),
+      ["x vs base", "y vs base", "y vs x"],
+    );
+    assert.deepEqual(all.multiplicity, { method: "holm", comparisons: 3, pairs: "all" });
+    assert.deepEqual(
+      all.comparisons.map((c) => c.pAdjusted),
+      holm(all.comparisons.map((c) => c.p)),
+    );
+    // Raw p-values for the shared pairs do not change; only the adjustment family grows.
+    const baseOnly = verdict(input);
+    assert.deepEqual(
+      all.comparisons.slice(0, 2).map((c) => c.p),
+      baseOnly.comparisons.map((c) => c.p),
+    );
+    assert.ok(all.comparisons[0].pAdjusted >= baseOnly.comparisons[0].pAdjusted);
+    assert.equal(baseOnly.multiplicity.pairs, "baseline");
+    assert.ok(baseOnly.notes.some((note) => /choice of baseline/.test(note)));
+    assert.ok(!all.notes.some((note) => /choice of baseline/.test(note)));
+  });
+
+  it("all pairs with two harnesses is the single comparison", () => {
+    const one = verdict({ results: results(four) });
+    const all = verdict({ results: results(four), pairs: "all" });
+    assert.deepEqual(all.comparisons, one.comparisons);
+    assert.throws(() => verdict({ results: results(four), pairs: "some" as "all" }), /pairs must be/);
+  });
+
   it("missing tasks are left out, never scored as zero", () => {
     const v = verdict({
       results: results({

@@ -21,7 +21,7 @@ For each candidate against the baseline:
   - With repeats (`method: "permutation"`), a task that moves from 0/4 to 4/4 weighs more than one that moves from 2/4 to 3/4. Engine 1.0.0 used a sign test here, which threw that size away. In a simulation (22 tasks, 8 samples, +25% relative gain) the permutation test found the gain 64.5% of the time against 54.0% for the sign test (`simulation.test.ts`).
   - The distribution is exact, built by dynamic programming over partial sums. Only when there are more than 2^20 distinct partial sums (continuous scores on many tasks) does it fall back to 20,000 seeded Monte Carlo flips with the +1 correction.
   - `candidateBetter` and `baselineBetter` still count tasks, and `moreNeeded` is still the sign-test heuristic.
-- **Multiplicity**: with more than one candidate, p-values are Holm-adjusted across the comparisons with the baseline. `significant` is decided on `pAdjusted`.
+- **Multiplicity**: with more than one comparison, p-values are Holm-adjusted across them. `significant` is decided on `pAdjusted`. By default the comparisons are each candidate against the baseline, so a conclusion can change with the choice of baseline. With `pairs: "all"` (`--all-pairs`), every pair of harnesses is compared once and Holm covers all of them; in each comparison `baseline` is the harness listed first.
 - **More disagreements needed**: how many more disagreeing tasks, split the same way, before the unadjusted p clears alpha. A heuristic, not a power calculation.
 - **Difference** and **relative gain** in mean pass rate, each with a paired task-level bootstrap interval (both sides resample the same tasks).
 - **Bar** (optional): cleared only when the lower bound of the relative-gain interval is at least `minRelativeGain` and, unless turned off, mean tokens per attempt are not higher than the baseline's. An interval that spans zero can never clear a positive bar.
@@ -50,7 +50,8 @@ The input file is either a verdict input (below) or a full `harnessbench-runs` v
 | `--min-relative-gain <x>` | Add a bar: the relative-gain lower bound must be at least `x` (0.10 is +10%). |
 | `--allow-more-tokens` | With a bar, do not require tokens to be not higher. |
 | `--format json\|markdown` | Output format. Default json. |
-| `--fail-on-regression` | Exit 1 when a candidate is significantly worse than the baseline (adjusted p). |
+| `--all-pairs` | Compare every pair of harnesses, Holm-adjusted across all pairs. |
+| `--fail-on-regression` | Exit 1 when a candidate is significantly worse than the baseline (adjusted p). With `--all-pairs`, only pairs with the baseline count. |
 
 Exit codes: `0` verdict written, `1` regression with `--fail-on-regression`, `2` bad arguments or input (message on stderr).
 
@@ -89,6 +90,7 @@ def harnessbench_verdict(results, checkout, **options):
 | --- | --- | --- |
 | `results[]` | yes | One entry per attempt: `task` (string), `harness` (string), `passed` (boolean). Optional `tokens` and `costUsd` (numbers). |
 | `baseline` | no | Harness id to compare against. Default: first in `harnesses`, or first seen in `results`. |
+| `pairs` | no | `"baseline"` (default) or `"all"`: every pair of harnesses, Holm across all pairs. |
 | `harnesses` | no | Display order. Every harness in `results` must be listed. |
 | `alpha` | no | Default 0.05. |
 | `level` | no | Interval level, default 0.95. |
@@ -113,7 +115,7 @@ See `examples/verdict-input.json` for a complete file.
     tokens: { baseline, candidate, higher } | null,
     bar: { minRelativeGain, tokensNotHigher, cleared, reason } | null
   }],
-  multiplicity: { method: "holm" | "none", comparisons },
+  multiplicity: { method: "holm" | "none", comparisons, pairs: "baseline" | "all" },
   unmatchedTasks: [{ harness, missing: [task ids] }],
   notes: [strings]
 }

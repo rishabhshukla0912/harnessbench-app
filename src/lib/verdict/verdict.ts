@@ -48,6 +48,12 @@ export type VerdictOptions = {
   seed?: number;
   method?: IntervalMethod;
   bar?: Bar;
+  /**
+   * Which comparisons to make. "baseline" (default): each candidate against the baseline, Holm across
+   * those. "all": every pair of harnesses, Holm across all of them, so the conclusion does not depend
+   * on which harness was picked as the baseline. In each comparison, `baseline` is the earlier harness.
+   */
+  pairs?: "baseline" | "all";
 };
 
 export type VerdictInput = VerdictOptions & {
@@ -91,7 +97,7 @@ export type Comparison = {
    */
   method: "mcnemar" | "permutation";
   p: number;
-  /** Holm-adjusted when there is more than one candidate, otherwise equal to `p`. */
+  /** Holm-adjusted when there is more than one comparison, otherwise equal to `p`. */
   pAdjusted: number;
   significant: boolean;
   leader: "baseline" | "candidate" | null;
@@ -117,7 +123,7 @@ export type Verdict = {
   baseline: string;
   harnesses: HarnessSummary[];
   comparisons: Comparison[];
-  multiplicity: { method: "holm" | "none"; comparisons: number };
+  multiplicity: { method: "holm" | "none"; comparisons: number; pairs: "baseline" | "all" };
   /** Tasks missing on some harness. They are left out of the comparisons with that harness, never scored as 0. */
   unmatchedTasks: { harness: string; missing: string[] }[];
   notes: string[];
@@ -246,8 +252,15 @@ export function verdict(input: VerdictInput): Verdict {
       "Some tasks are missing on some harnesses. Each comparison uses only the tasks both sides ran.",
     );
 
-  const baseMap = byHarness.get(baseline)!;
-  const raw = candidates.map((candidate) => {
+  const pairsMode = input.pairs ?? "baseline";
+  if (pairsMode !== "baseline" && pairsMode !== "all") throw new Error(`pairs must be "baseline" or "all"`);
+  const ranked = [baseline, ...candidates];
+  const pairList: [string, string][] =
+    pairsMode === "all"
+      ? ranked.flatMap((left, i) => ranked.slice(i + 1).map((right) => [left, right] as [string, string]))
+      : candidates.map((candidate) => [baseline, candidate] as [string, string]);
+  const raw = pairList.map(([base, candidate]) => {
+    const baseMap = byHarness.get(base)!;
     const candMap = byHarness.get(candidate)!;
     const shared = [...baseMap.keys()].filter((task) => candMap.has(task));
     let candidateBetter = 0;
@@ -274,14 +287,20 @@ export function verdict(input: VerdictInput): Verdict {
     const ct = meanTokens(candMap, sharedSet);
     const tokens =
       bt != null && ct != null ? { baseline: bt, candidate: ct, higher: ct > bt } : null;
-    return { candidate, shared, candidateBetter, baselineBetter, repeated, p, paired, tokens };
+    return { base, candidate, shared, candidateBetter, baselineBetter, repeated, p, paired, tokens };
   });
 
-  const adjust = candidates.length > 1;
+  const adjust = raw.length > 1;
   const adjusted = adjust ? holm(raw.map((item) => item.p)) : raw.map((item) => item.p);
   if (adjust)
     notes.push(
-      `Holm adjustment across ${candidates.length} comparisons with the baseline. "significant" uses the adjusted p.`,
+      pairsMode === "all"
+        ? `Holm adjustment across all ${raw.length} pairs of harnesses. "significant" uses the adjusted p.`
+        : `Holm adjustment across ${raw.length} comparisons with the baseline. "significant" uses the adjusted p.`,
+    );
+  if (pairsMode === "baseline" && candidates.length > 1)
+    notes.push(
+      "Only comparisons with the baseline are made, so a result can change with the choice of baseline. Use pairs \"all\" to compare every pair.",
     );
 
   const comparisons: Comparison[] = raw.map((item, index) => {
@@ -320,7 +339,7 @@ export function verdict(input: VerdictInput): Verdict {
       };
     }
     return {
-      baseline,
+      baseline: item.base,
       candidate: item.candidate,
       tasks: item.shared.length,
       candidateBetter: item.candidateBetter,
@@ -363,7 +382,7 @@ export function verdict(input: VerdictInput): Verdict {
     baseline,
     harnesses: summaries,
     comparisons,
-    multiplicity: { method: adjust ? "holm" : "none", comparisons: candidates.length },
+    multiplicity: { method: adjust ? "holm" : "none", comparisons: raw.length, pairs: pairsMode },
     unmatchedTasks,
     notes,
   };

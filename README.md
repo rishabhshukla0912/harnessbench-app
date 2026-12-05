@@ -36,7 +36,7 @@ Every experiment runs the same tasks on each harness, so the comparison is paire
 
 - **One attempt per task:** exact McNemar test, a two-sided binomial test on the tasks that flip.
 - **Repeats:** each task's pass rate per harness, then a sign-flip permutation test on the per-task differences (with one attempt per task this is exactly the McNemar test). Repeats are never pooled as if they were new tasks.
-- **More than two harnesses:** each one is compared with the first, the baseline, and the p-values are Holm-adjusted so one lucky comparison does not read as a win.
+- **More than two harnesses:** each one is compared with the first, the baseline, and the p-values are Holm-adjusted so one lucky comparison does not read as a win. A result can depend on which harness is the baseline: `verdict --all-pairs` compares every pair and adjusts across all of them. The command-line output names harnesses by the names in your runs file.
 
 The verdict covers the tasks in your file. It says nothing about tasks you did not run.
 
