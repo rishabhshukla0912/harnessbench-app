@@ -13,4 +13,4 @@
 4. **One diagnosis code path.** The simulator still diagnoses from `reason` tags it plants itself. Have the engine emit `ok` and `errorKind` like a real trace does, and run the same `diagnoseTrace` rules on both.
 5. **Paired tests on cost and latency.** Today they are shown, not tested.
 6. **Storage.** Imported runs live in browser storage, about 2.5 MB per file. Add server-side storage only after real users need to share results.
-7. **Publish the verdict engine.** `npm run build:verdict` builds `packages/verdict`, and CI packs it. Publishing to npm is the owner's call. Once it is published, harnesskit can depend on it instead of vendoring a copy.
+7. **Publish the verdict engine.** `npm run build:verdict` builds `packages/verdict`, and CI installs the packed tarball into a fresh project and checks it (`npm run check:verdict-pack`). The package has its own README, CHANGELOG and `packages/verdict/RELEASING.md`. Publishing to npm is the owner's call. Once it is published, harnesskit can depend on it instead of vendoring a copy.

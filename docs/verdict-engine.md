@@ -103,7 +103,7 @@ See `examples/verdict-input.json` for a complete file.
 
 ```text
 {
-  kind: "harnessbench-verdict", version: 1, engine: "1.0.0",
+  kind: "harnessbench-verdict", version: 1, engine: "1.1.0",
   alpha, level, resamples, seed, intervalMethod, baseline,
   harnesses: [{ harness, tasks, attempts, successes, passRate, interval, meanTokens, meanCostUsd }],
   comparisons: [{

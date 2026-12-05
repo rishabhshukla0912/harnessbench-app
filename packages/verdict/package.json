@@ -2,6 +2,17 @@
   "name": "harnessbench-verdict",
   "version": "1.1.0",
   "description": "Paired verdicts for agent harness comparisons: exact McNemar / sign-flip permutation test, task-level bootstrap, Holm. Zero dependencies.",
+  "keywords": [
+    "evaluation",
+    "agents",
+    "llm",
+    "statistics",
+    "mcnemar",
+    "permutation-test",
+    "bootstrap",
+    "pass-at-k",
+    "a-b-testing"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,14 +20,19 @@
     "url": "git+https://github.com/rishabhshukla0912/harnessbench-app.git",
     "directory": "packages/verdict"
   },
+  "homepage": "https://github.com/rishabhshukla0912/harnessbench-app/tree/main/packages/verdict#readme",
+  "bugs": {
+    "url": "https://github.com/rishabhshukla0912/harnessbench-app/issues"
+  },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "exports": {
     ".": {
       "types": "./dist/lib/verdict/index.d.ts",
       "default": "./dist/lib/verdict/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "bin": {
     "harnessbench-verdict": "dist/cli/verdict.js",
@@ -26,8 +42,16 @@
     "dist/lib/verdict",
     "dist/cli/verdict.js",
     "dist/cli/verdict.d.ts",
-    "README.md",
     "dist/cli/power.js",
-    "dist/cli/power.d.ts"
-  ]
+    "dist/cli/power.d.ts",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "prepublishOnly": "node --experimental-strip-types --no-warnings ../../scripts/verdict-pack-check.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

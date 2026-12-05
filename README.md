@@ -159,7 +159,7 @@ npm ci
 node --experimental-strip-types src/cli/verdict.ts examples/sample-runs.json --format markdown
 ```
 
-[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. `npm run build:verdict` builds the engine and this CLI as a zero-dependency package in `packages/verdict` (it reads verdict inputs only; grading a runs file needs a checkout). Nothing is published to npm yet.
+[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. `npm run build:verdict` builds the engine and this CLI as a zero-dependency package in `packages/verdict` (it reads verdict inputs only; grading a runs file needs a checkout), and `npm run check:verdict-pack` installs the packed tarball into a fresh project and runs it. Nothing is published to npm yet: see [packages/verdict/RELEASING.md](packages/verdict/RELEASING.md).
 
 ## Simulated demos
 
