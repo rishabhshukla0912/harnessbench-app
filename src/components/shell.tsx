@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-bg text-fg">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-line bg-surface px-4 py-5 md:flex">
         <Brand />
-        <nav className="mt-8 flex flex-1 flex-col gap-1">
+        <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="Main">
           {NAV.map((item) => (
             <NavLink key={item.to} item={item} pathname={pathname} />
           ))}
@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={reset}
-          className="h-11 rounded-md px-3 text-left text-sm text-muted hover:bg-raised hover:text-fg"
+          className="h-11 rounded-md px-3 text-left text-sm text-muted hover:bg-raised hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
         >
           Reset workspace
         </button>
@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between px-4 py-3">
             <Brand compact />
           </div>
-          <nav className="grid grid-cols-3 gap-1 px-3 pb-3">
+          <nav className="grid grid-cols-3 gap-1 px-3 pb-3" aria-label="Main">
             {NAV.map((item) => (
               <NavLink key={item.to} item={item} pathname={pathname} compact />
             ))}
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" className="flex items-center gap-3">
+    <Link to="/" className="flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60">
       <span className="grid size-9 place-items-center rounded-md bg-brass font-mono text-xs font-medium text-brass-ink">
         HB
       </span>
@@ -82,8 +82,9 @@ function NavLink({
   return (
     <Link
       to={item.to}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-11 items-center gap-2 rounded-md px-3 text-sm",
+        "flex h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60",
         active ? "bg-raised text-fg" : "text-muted hover:bg-raised hover:text-fg",
         compact && "justify-center px-2",
       )}
