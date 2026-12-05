@@ -13,6 +13,10 @@ export type ColumnSummary = {
   totalCost: number;
   avgCost: number;
   costPerSuccess: number | null;
+  /** False when any run left cost out. Cost figures then cover only some runs: show them as not reported. */
+  costReported: boolean;
+  /** False when any run had no clock. Latency figures then mean nothing: show them as not reported. */
+  latencyReported: boolean;
   medianMs: number;
   p95Ms: number;
   avgRetries: number;
@@ -78,6 +82,8 @@ export function summarize(runs: ExecutionRun[], versionId: string, name: string)
     totalCost,
     avgCost: mine.length ? totalCost / mine.length : 0,
     costPerSuccess: successes.length ? totalCost / successes.length : null,
+    costReported: mine.every((run) => run.costReported !== false),
+    latencyReported: mine.every((run) => run.timed !== false),
     medianMs: quantile(latencies, 0.5),
     p95Ms: quantile(latencies, 0.95),
     avgRetries: mine.length ? mine.reduce((sum, run) => sum + run.retries, 0) / mine.length : 0,
@@ -274,7 +280,7 @@ export function experimentInsight(experiment: Experiment, names: Map<string, str
   const cheaper = other.avgCost <= base.avgCost ? other : base;
   const pricier = cheaper === other ? base : other;
   const costLine =
-    base.totalCost + other.totalCost === 0
+    base.totalCost + other.totalCost === 0 || !base.costReported || !other.costReported
       ? ""
       : other.costPerSuccess != null && base.costPerSuccess != null
       ? ` Cost per success: ${usd(other.costPerSuccess)} for ${other.name}, ${usd(base.costPerSuccess)} for ${base.name}.`
@@ -291,7 +297,9 @@ export function experimentInsight(experiment: Experiment, names: Map<string, str
       : [];
   const clearedLine = leader && cleared.length ? ` Failures seen only on ${trailer.name}: ${cleared.join(", ")}.` : "";
   const latencyLine =
-    other.medianMs > base.medianMs * 1.25
+    !base.latencyReported || !other.latencyReported
+      ? ""
+      : other.medianMs > base.medianMs * 1.25
       ? ` Median time rises from ${seconds(base.medianMs)} to ${seconds(other.medianMs)}.`
       : other.medianMs * 1.25 < base.medianMs
         ? ` Median time drops from ${seconds(base.medianMs)} to ${seconds(other.medianMs)}.`

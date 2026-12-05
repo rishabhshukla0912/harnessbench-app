@@ -68,6 +68,8 @@ export function experimentBundle(input: {
       medianLow: column.medianLow,
       medianHigh: column.medianHigh,
       costPerSuccess: column.costPerSuccess,
+      costReported: column.costReported,
+      latencyReported: column.latencyReported,
       failures: column.failures,
     })),
     comparisons: baselineComparisons(input.experiment),
@@ -93,9 +95,13 @@ export function experimentReport(input: {
     [cell(label), ...input.columns.map((column) => cell(read(column)))].join(" | ");
   const rows = [
     metric("Task success", (column) => rateCell(column)),
-    metric("Cost per success", (column) => money(column.costPerSuccess)),
-    metric("Cost per attempt", (column) => rangeMoney(column.avgCost, column.avgCostLow, column.avgCostHigh)),
-    metric("Median latency", (column) => rangeSeconds(column.medianMs, column.medianLow, column.medianHigh)),
+    metric("Cost per success", (column) => (column.costReported ? money(column.costPerSuccess) : NOT_REPORTED)),
+    metric("Cost per attempt", (column) =>
+      column.costReported ? rangeMoney(column.avgCost, column.avgCostLow, column.avgCostHigh) : NOT_REPORTED,
+    ),
+    metric("Median latency", (column) =>
+      column.latencyReported ? rangeSeconds(column.medianMs, column.medianLow, column.medianHigh) : NOT_REPORTED,
+    ),
   ];
   const taskHead = ["Task", ...input.columns.map((column) => cell(column.name))].join(" | ");
   const taskRows = input.tasks.map((task) => {
@@ -160,6 +166,8 @@ export function experimentReport(input: {
     "",
   ].join("\n");
 }
+
+const NOT_REPORTED = "not reported";
 
 function rateCell(column: ColumnSummary): string {
   const point = `${Math.round(column.successRate * 100)}% (${column.successes}/${column.attempts}; 95% task bootstrap ${Math.round(column.successCiLow * 100)}–${Math.round(column.successCiHigh * 100)}%)`;
