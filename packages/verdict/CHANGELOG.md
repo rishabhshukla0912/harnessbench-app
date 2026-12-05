@@ -8,7 +8,8 @@ First npm release.
 
 - Paired test with repeats is a two-sided sign-flip permutation test on per-task differences (exact by dynamic programming; seeded Monte Carlo past 2^20 distinct sums). With one attempt per task it is the exact McNemar test.
 - Task-level bootstrap intervals (expanded percentile by default), Holm adjustment, optional relative-gain bar.
-- `harnessbench-verdict` and `harnessbench-power` command-line tools.
+- `pairs: "all"` (`--all-pairs`): compare every pair of harnesses, Holm-adjusted across all pairs. Default comparisons and numbers are unchanged; `multiplicity` gains `pairs`, and with three or more harnesses a note says the result can depend on the baseline.
+- `harnessbench-verdict` and `harnessbench-power` command-line tools. Markdown output uses the runs file's harness names; JSON keeps ids and adds `names`.
 
 ## 1.0.0
 
