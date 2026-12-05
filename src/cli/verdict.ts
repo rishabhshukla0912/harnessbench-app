@@ -22,6 +22,13 @@ import {
 } from "../lib/verdict/index.ts";
 import { formatP } from "../lib/verdict/paired-test.ts";
 
+/** The parts of an imported experiment this command reads. */
+type Experiment = {
+  id: string;
+  versionIds: string[];
+  runs: { taskId: string; harnessVersionId: string; evaluation: { passed: boolean }; tokens?: number; costUsd?: number }[];
+};
+
 const USAGE = `Usage: harnessbench-verdict [file|-] [options]
 
 Reads JSON from the file, or stdin when the file is "-" or missing.
@@ -122,7 +129,14 @@ async function toInput(raw: unknown): Promise<VerdictInput> {
   const kind = (raw as { kind?: unknown }).kind;
   if (kind === "harnessbench-runs") {
     // Loaded lazily: grading a runs file needs zod (npm ci). Verdict inputs need nothing.
-    const { parseRunsFile } = await import("../lib/harness/ingest.ts");
+    // A computed specifier, so the packaged build (packages/verdict) does not pull in the app and zod.
+    const ingestModule = "../lib/harness/ingest.ts";
+    let parseRunsFile: (raw: unknown) => { experiment: Experiment } | { error: string };
+    try {
+      ({ parseRunsFile } = await import(ingestModule));
+    } catch {
+      fail("grading a runs file needs a harnessbench-app checkout (npm ci). This build reads verdict inputs only.");
+    }
     const parsed = parseRunsFile(raw);
     if ("error" in parsed) fail(`runs file: ${parsed.error}`);
     const { experiment } = parsed;
@@ -165,7 +179,7 @@ export function toMarkdown(v: Verdict): string {
       ? `unlikely to be chance (${c.leader === "candidate" ? c.candidate : c.baseline} leads)`
       : "could be chance";
     lines.push(
-      `**${c.candidate} vs ${c.baseline}:** ${c.candidateBetter} tasks favor ${c.candidate}, ${c.baselineBetter} favor ${c.baseline}, ${c.same} the same (${c.method === "mcnemar" ? "exact McNemar" : "sign test over tasks"}, ${p}). ${call[0].toUpperCase()}${call.slice(1)}.`,
+      `**${c.candidate} vs ${c.baseline}:** ${c.candidateBetter} tasks favor ${c.candidate}, ${c.baselineBetter} favor ${c.baseline}, ${c.same} the same (${c.method === "mcnemar" ? "exact McNemar" : "sign-flip permutation test over tasks"}, ${p}). ${call[0].toUpperCase()}${call.slice(1)}.`,
     );
     if (c.difference)
       lines.push(

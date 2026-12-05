@@ -16,7 +16,11 @@ For each harness:
 
 For each candidate against the baseline:
 
-- **Paired test**: on the tasks both sides ran, a task is a win for the side with the higher pass rate. Ties are dropped. The two-sided exact sign test on wins and losses is the exact McNemar test with one attempt per task (`method: "mcnemar"`), and a sign test over per-task rates with repeats (`method: "sign"`). It gives the same p-value as SciPy's `binomtest(wins, wins + losses, 0.5)`.
+- **Paired test**: on the tasks both sides ran, take each task's difference in pass rate (candidate − baseline). The p-value is a two-sided sign-flip permutation test on those differences, with |sum| as the statistic.
+  - With one attempt per task every difference is −1, 0 or +1, and the test is exactly the exact McNemar test (`method: "mcnemar"`), the same p-value as SciPy's `binomtest(wins, wins + losses, 0.5)`.
+  - With repeats (`method: "permutation"`), a task that moves from 0/4 to 4/4 weighs more than one that moves from 2/4 to 3/4. Engine 1.0.0 used a sign test here, which threw that size away. In a simulation (22 tasks, 8 samples, +25% relative gain) the permutation test found the gain 64.5% of the time against 54.0% for the sign test (`simulation.test.ts`).
+  - The distribution is exact, built by dynamic programming over partial sums. Only when there are more than 2^20 distinct partial sums (continuous scores on many tasks) does it fall back to 20,000 seeded Monte Carlo flips with the +1 correction.
+  - `candidateBetter` and `baselineBetter` still count tasks, and `moreNeeded` is still the sign-test heuristic.
 - **Multiplicity**: with more than one candidate, p-values are Holm-adjusted across the comparisons with the baseline. `significant` is decided on `pAdjusted`.
 - **More disagreements needed**: how many more disagreeing tasks, split the same way, before the unadjusted p clears alpha. A heuristic, not a power calculation.
 - **Difference** and **relative gain** in mean pass rate, each with a paired task-level bootstrap interval (both sides resample the same tasks).
@@ -104,7 +108,7 @@ See `examples/verdict-input.json` for a complete file.
   harnesses: [{ harness, tasks, attempts, successes, passRate, interval, meanTokens, meanCostUsd }],
   comparisons: [{
     baseline, candidate, tasks, candidateBetter, baselineBetter, same,
-    method: "mcnemar" | "sign", p, pAdjusted, significant, leader: "baseline" | "candidate" | null,
+    method: "mcnemar" | "permutation", p, pAdjusted, significant, leader: "baseline" | "candidate" | null,
     moreNeeded, difference, relativeGain,
     tokens: { baseline, candidate, higher } | null,
     bar: { minRelativeGain, tokensNotHigher, cleared, reason } | null
@@ -123,6 +127,7 @@ Every `interval`, `difference` and `relativeGain` has `{ estimate, low, high, le
 | --- | --- | --- |
 | `verdict` | `(input: VerdictInput) => Verdict` | The whole verdict. Throws on malformed input. |
 | `signTestP` | `(wins, losses) => number` | Two-sided exact sign test. |
+| `signFlipPermutationP` | `(differences, { next? }) => { p, method, nonZero }` | Two-sided sign-flip permutation test on paired differences. |
 | `mcnemarExactP` | `(onlyCandidatePassed, onlyBaselinePassed) => number` | Same test, 2×2 naming. |
 | `holm` | `(pValues: number[]) => number[]` | Holm step-down adjusted p-values, input order. |
 | `moreDisagreementsNeeded` | `(wins, losses, alpha?, cap?) => number \| null` | Heuristic. |
@@ -150,7 +155,20 @@ Bootstrap options: `{ resamples?: number (≥ 2000), seed?: number, level?: numb
 | Task bootstrap with repeats, 6 cases, against an independent Python copy of the generator and rule, 1e-9 | `golden.test.ts`, `golden/bootstrap-reference.json` | all pass |
 | Same 6 cases against SciPy's own `scipy.stats.bootstrap` (percentile, 100,000 resamples), within one lattice step | same | all pass |
 | Coverage, 10 tasks × 5 repeats, task pass probability 0.1, 0.5 or 0.9, 2,000 datasets | `simulation.test.ts` | expanded percentile 97.0%, plain percentile 93.2%, pooled Wilson 74.1%. The test requires ≥ 93%. |
-| No effect, 22 tasks × 4 samples, pass probability 0.05, 0.5 or 0.95, 2,000 datasets | `simulation.test.ts` | bar (relative-gain lower bound ≥ 10%) cleared 0.25%; the old point-estimate rule 18.8%; sign test rejects 2.05%. The test requires ≤ 5% for the bar. |
+| No effect, 22 tasks × 4 samples, pass probability 0.05, 0.5 or 0.95, 2,000 datasets | `simulation.test.ts` | bar (relative-gain lower bound ≥ 10%) cleared 0.25%; the old point-estimate rule 18.8%; sign test rejects 2.05%; permutation test rejects 2.30%. The test requires ≤ 5% for the bar and both tests. |
 | Three candidates, no effect, 60 tasks, 4,000 datasets | `simulation.test.ts` | any false "holds": unadjusted 8.5%, Holm 2.3%. The test requires ≤ 5% with Holm. |
 
 The simulations are seeded and single-threaded, so they print the same numbers on every run. The golden fixtures are regenerated with `python3 scripts/golden/make_golden.py` (needs SciPy and NumPy), which records the library versions it used.
+
+## Planning: power
+
+`npm run power -- --tasks 22,163 --samples 8 --gain 0.10 --bar 0.10 --format markdown` simulates suites with a true relative gain and runs each one through `verdict()`, so the numbers reflect the real decision rule. Each task's baseline pass probability is uniform on `--base-rate` (default 0.2 to 0.8), and the candidate's is that times 1 + gain. It reports how often the paired test is significant, how often the bar clears, and how often the call goes the wrong way.
+
+A bar set at the gain you expect clears rarely, at any suite size: the interval's lower bound sits below the true value most of the time. With a true +10% gain, 8 samples and the +10% bar, 300 suites per row gave:
+
+| Tasks | Significant | Clears the bar |
+| --- | --- | --- |
+| 22 | 15.0% | 3.3% |
+| 163 | 76.7% | 2.7% |
+
+With a true +25% gain, the bar cleared 30.7% of the time at 22 tasks and 97.0% at 163.

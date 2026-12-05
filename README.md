@@ -35,7 +35,7 @@ The app opens on a sample import: two coding harnesses, four tasks, 1/4 vs 3/4. 
 Every experiment runs the same tasks on each harness, so the comparison is paired. Tasks that pass on both or fail on both say nothing about which harness is better.
 
 - **One attempt per task:** exact McNemar test, a two-sided binomial test on the tasks that flip.
-- **Repeats:** each task's pass rate per harness, then the same sign test over tasks. Repeats are never pooled as if they were new tasks.
+- **Repeats:** each task's pass rate per harness, then a sign-flip permutation test on the per-task differences (with one attempt per task this is exactly the McNemar test). Repeats are never pooled as if they were new tasks.
 - **More than two harnesses:** each one is compared with the first, the baseline, and the p-values are Holm-adjusted so one lucky comparison does not read as a win.
 
 The verdict covers the tasks in your file. It says nothing about tasks you did not run.
@@ -115,6 +115,22 @@ That fragment shows the shape. A real file needs a run for every task on every h
 - When no rule matches, the diagnosis says the evidence is not enough.
 - The importer rejects a file unless every task has the same number of runs on every harness. Otherwise the columns would not be comparable.
 
+### From Inspect AI logs
+
+If you run evals with [Inspect AI](https://inspect.aisi.org.uk/), give one log per harness. The first is the baseline:
+
+```bash
+npm run import:inspect -- base.eval candidate.eval --harness-name "no retry" --harness-name "retry on 5xx" --out runs.json
+```
+
+Each sample epoch becomes one run. A run passes when the scorer you name (`--scorer`, default the first) gives `C`, `true`, or a number at or above `--pass-threshold` (default 1), the same rule as Inspect's `accuracy`. Tool events become `tool_call` and `tool_result` events, with Inspect's error types mapped to error kinds. Sample limits become `step_limit`, `budget` or `timeout` errors, so the diagnosis can cite them. Tasks missing from a log are left out, and uneven epoch counts are cut to the smallest; the command prints a note for each.
+
+It reads `.json` and `.eval` logs (`.eval` needs Node 22.15 or later, for zstd). The app's **Import JSON** also takes two or more Inspect logs in `.json` form (`inspect log convert --to json`). `examples/inspect/` holds two real logs made with Inspect's mock model.
+
+### JSON Schema
+
+[`schema/runs.schema.json`](schema/runs.schema.json) describes the runs file, for editors and for recorders written in other languages. It is generated from the importer's own schema (`npm run schema`), and a test fails if the two drift. It checks shape only: the importer also checks that ids resolve and that every task has the same number of runs on every harness.
+
 ## On the command line
 
 The same verdict engine runs as a JSON-in, JSON-out command from a checkout. It reads a runs file (graded the same way the app grades it) or a plain list of pass/fail results, and prints a JSON or Markdown verdict.
@@ -124,7 +140,7 @@ npm ci
 node --experimental-strip-types src/cli/verdict.ts examples/sample-runs.json --format markdown
 ```
 
-[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. Nothing is published to npm yet.
+[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. `npm run build:verdict` builds the engine and this CLI as a zero-dependency package in `packages/verdict` (it reads verdict inputs only; grading a runs file needs a checkout). Nothing is published to npm yet.
 
 ## Simulated demos
 

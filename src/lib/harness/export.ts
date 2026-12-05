@@ -130,7 +130,7 @@ export function experimentReport(input: {
     "",
     "## Is the difference real?",
     "",
-    "Only tasks where the harnesses disagree count as evidence. Paired test: exact McNemar with one attempt per task, sign test over per-task pass rates with repeats. With more than one candidate, p is Holm-adjusted. Pass-rate intervals are 95% task-level bootstrap intervals (seeded, 2000 resamples), so repeats of a task are never counted as new tasks. The verdict covers these tasks only.",
+    "Only tasks where the harnesses disagree count as evidence. Paired test: exact McNemar with one attempt per task, sign-flip permutation test on per-task pass-rate differences with repeats. With more than one candidate, p is Holm-adjusted. Pass-rate intervals are 95% task-level bootstrap intervals (seeded, 2000 resamples), so repeats of a task are never counted as new tasks. The verdict covers these tasks only.",
     "",
     "| Comparison | Tasks that differ | Split | p | Reading |",
     "| --- | --- | --- | --- | --- |",

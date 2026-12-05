@@ -91,7 +91,7 @@ describe("paired comparison", () => {
     assert.equal(comparison.tasks, 2);
     assert.equal(comparison.candidateBetter, 1);
     assert.equal(comparison.same, 1);
-    assert.equal(comparison.method, "sign");
+    assert.equal(comparison.method, "permutation");
     close(comparison.p, 1);
     assert.match(evidenceSentence(comparison, "A", "B"), /1 task differ/);
   });

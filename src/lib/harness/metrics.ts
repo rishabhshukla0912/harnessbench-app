@@ -121,8 +121,8 @@ export type PairedComparison = {
   significant: boolean;
   /** More disagreeing tasks, split the same way, before p < 0.05. Null when there is no leader or no realistic number. */
   moreNeeded: number | null;
-  /** Exact McNemar with one attempt per task. A sign test over per-task pass rates with repeats. */
-  method: "mcnemar" | "sign";
+  /** Exact McNemar with one attempt per task. A sign-flip permutation test on per-task pass-rate differences with repeats. */
+  method: "mcnemar" | "permutation";
   /** Candidate minus baseline mean per-task pass rate, paired task-level bootstrap. */
   difference: Interval | null;
 };

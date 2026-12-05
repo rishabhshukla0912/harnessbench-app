@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { normalCdf, normalQuantile, studentTQuantile } from "./distributions.ts";
 import { passAtK } from "./pass-at-k.ts";
-import { signTestP } from "./paired-test.ts";
+import { signFlipPermutationP, signTestP } from "./paired-test.ts";
 import { taskBootstrap } from "./bootstrap.ts";
 
 // Fixtures come from scripts/golden/make_golden.py (SciPy and NumPy). Regenerate there, never by hand.
@@ -94,4 +94,26 @@ describe("golden: task-level bootstrap with repeats", () => {
       );
     });
   }
+});
+
+describe("golden: sign-flip permutation test against brute-force enumeration", () => {
+  // scripts/golden/make_permutation.py; agent-evaluation-methodology's paired.py checks the same file.
+  const golden = load("permutation.json");
+  for (const row of golden.cases) {
+    it(`${row.name} → p = ${row.p}`, () => {
+      const result = signFlipPermutationP(row.differences);
+      assert.equal(result.method, "exact");
+      assert.ok(Math.abs(result.p - row.p) <= 1e-9, `got ${result.p}, brute force ${row.p}`);
+    });
+  }
+  it("equals the exact sign test when every difference is ±1", () => {
+    for (const [wins, losses] of [[3, 0], [7, 2], [12, 12], [30, 18]]) {
+      const diffs = [...Array(wins).fill(1), ...Array(losses).fill(-1), 0, 0];
+      assert.ok(Math.abs(signFlipPermutationP(diffs).p - signTestP(wins, losses)) <= 1e-9);
+    }
+  });
+  it("stays exact for 500 tasks of rates over 8 repeats", () => {
+    const diffs = Array.from({ length: 500 }, (_, i) => (((i * 7) % 17) - 8) / 8);
+    assert.equal(signFlipPermutationP(diffs).method, "exact");
+  });
 });

@@ -1,0 +1,176 @@
+{
+  "source": "brute-force enumeration of all sign patterns in exact rational arithmetic (scripts/golden/make_permutation.py)",
+  "cases": [
+    {
+      "name": "mcnemar 2 wins",
+      "differences": [
+        1.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "p": 0.5
+    },
+    {
+      "name": "mcnemar 6 wins",
+      "differences": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "p": 0.03125
+    },
+    {
+      "name": "mcnemar 5 vs 1",
+      "differences": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        -1.0
+      ],
+      "p": 0.21875
+    },
+    {
+      "name": "rates over 3 repeats",
+      "differences": [
+        0.6666666666666666,
+        0.0,
+        0.3333333333333333,
+        -0.3333333333333333,
+        1.0,
+        0.6666666666666666
+      ],
+      "p": 0.1875
+    },
+    {
+      "name": "rates over 4 repeats",
+      "differences": [
+        1.0,
+        0.75,
+        -0.25,
+        0.5,
+        0.0,
+        0.25,
+        0.25,
+        -0.5,
+        0.75
+      ],
+      "p": 0.140625
+    },
+    {
+      "name": "all ties",
+      "differences": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "p": 1.0
+    },
+    {
+      "name": "random rates 0 (13 tasks, 8 samples)",
+      "differences": [
+        0.375,
+        1.0,
+        -1.0,
+        0.75,
+        -0.125,
+        -0.875,
+        -0.375,
+        -0.625,
+        0.375,
+        0.875,
+        -0.125,
+        0.5,
+        -0.625
+      ],
+      "p": 1.0
+    },
+    {
+      "name": "random rates 1 (8 tasks, 4 samples)",
+      "differences": [
+        -0.25,
+        0.5,
+        0.0,
+        -0.5,
+        0.5,
+        -0.5,
+        -0.75,
+        -0.5
+      ],
+      "p": 0.375
+    },
+    {
+      "name": "random rates 2 (9 tasks, 8 samples)",
+      "differences": [
+        -0.5,
+        -1.0,
+        -1.0,
+        -0.25,
+        -0.25,
+        -0.375,
+        -0.375,
+        0.125,
+        0.25
+      ],
+      "p": 0.0390625
+    },
+    {
+      "name": "random rates 3 (12 tasks, 4 samples)",
+      "differences": [
+        -0.25,
+        -0.5,
+        -0.25,
+        0.5,
+        0.0,
+        -1.0,
+        0.25,
+        0.5,
+        -0.5,
+        -0.5,
+        0.0,
+        -0.75
+      ],
+      "p": 0.203125
+    },
+    {
+      "name": "random rates 4 (10 tasks, 8 samples)",
+      "differences": [
+        -1.0,
+        0.25,
+        -0.75,
+        0.125,
+        0.375,
+        0.125,
+        0.875,
+        0.25,
+        -0.375,
+        0.875
+      ],
+      "p": 0.744140625
+    },
+    {
+      "name": "random rates 5 (13 tasks, 8 samples)",
+      "differences": [
+        -0.375,
+        -0.875,
+        0.0,
+        -1.0,
+        0.375,
+        0.5,
+        -1.0,
+        0.625,
+        0.375,
+        0.5,
+        -1.0,
+        0.75,
+        -0.875
+      ],
+      "p": 0.46875
+    }
+  ]
+}

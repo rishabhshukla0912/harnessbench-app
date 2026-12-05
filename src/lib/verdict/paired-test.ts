@@ -107,3 +107,70 @@ export function formatP(p: number): string {
   if (p >= 0.995) return "p = 1.00";
   return `p = ${p < 0.01 ? p.toFixed(3) : p.toFixed(2)}`;
 }
+
+/** Differences closer to zero than this count as ties. */
+const TIE_TOLERANCE = 1e-12;
+/** Above this many distinct partial sums the exact distribution falls back to Monte Carlo. */
+export const EXACT_MAX_STATES = 1 << 20;
+export const PERMUTATION_RESAMPLES = 20000;
+
+export type PermutationResult = {
+  p: number;
+  /** "exact" sums the whole sign-flip distribution; "monte-carlo" samples it (seeded, +1 correction). */
+  method: "exact" | "monte-carlo";
+  nonZero: number;
+};
+
+/**
+ * Two-sided sign-flip permutation test on per-task paired differences (candidate − baseline).
+ * Under no effect, the sign of each non-zero difference is a fair coin. Statistic: |sum of differences|.
+ *
+ * The exact distribution is built by dynamic programming over partial sums, so it stays exact for
+ * hundreds of tasks whenever the differences are rates over a few repeats. With only ±1 differences
+ * (one attempt per task) it equals the exact sign test, that is, exact McNemar.
+ * agent-evaluation-methodology's `paired.py` implements the same procedure; the shared fixture in
+ * src/lib/verdict/golden/permutation.json pins both.
+ */
+export function signFlipPermutationP(
+  differences: number[],
+  options: { seed?: number; resamples?: number; next?: () => number } = {},
+): PermutationResult {
+  const nonZero = differences.filter((d) => Math.abs(d) > TIE_TOLERANCE);
+  const m = nonZero.length;
+  if (m === 0) return { p: 1, method: "exact", nonZero: 0 };
+  const observed = Math.abs(nonZero.reduce((a, b) => a + b, 0));
+  const key = (x: number) => Math.round(x * 1e9);
+
+  let dist = new Map<number, { sum: number; mass: number }>([[0, { sum: 0, mass: 1 }]]);
+  let exact = true;
+  for (const d of nonZero) {
+    const nextDist = new Map<number, { sum: number; mass: number }>();
+    for (const { sum, mass } of dist.values()) {
+      for (const s of [sum + d, sum - d]) {
+        const k = key(s);
+        const entry = nextDist.get(k);
+        if (entry) entry.mass += mass / 2;
+        else nextDist.set(k, { sum: s, mass: mass / 2 });
+      }
+    }
+    dist = nextDist;
+    if (dist.size > EXACT_MAX_STATES) {
+      exact = false;
+      break;
+    }
+  }
+  if (exact) {
+    let p = 0;
+    for (const { sum, mass } of dist.values()) if (Math.abs(sum) >= observed - 1e-9) p += mass;
+    return { p: Math.min(1, p), method: "exact", nonZero: m };
+  }
+  const resamples = options.resamples ?? PERMUTATION_RESAMPLES;
+  const next = options.next ?? (() => Math.random());
+  let extreme = 0;
+  for (let r = 0; r < resamples; r++) {
+    let s = 0;
+    for (const d of nonZero) s += next() < 0.5 ? d : -d;
+    if (Math.abs(s) >= observed - 1e-9) extreme += 1;
+  }
+  return { p: (extreme + 1) / (resamples + 1), method: "monte-carlo", nonZero: m };
+}

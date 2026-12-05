@@ -1,0 +1,33 @@
+{
+  "name": "harnessbench-verdict",
+  "version": "1.1.0",
+  "description": "Paired verdicts for agent harness comparisons: exact McNemar / sign-flip permutation test, task-level bootstrap, Holm. Zero dependencies.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rishabhshukla0912/harnessbench-app.git",
+    "directory": "packages/verdict"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/lib/verdict/index.d.ts",
+      "default": "./dist/lib/verdict/index.js"
+    }
+  },
+  "bin": {
+    "harnessbench-verdict": "dist/cli/verdict.js",
+    "harnessbench-power": "dist/cli/power.js"
+  },
+  "files": [
+    "dist/lib/verdict",
+    "dist/cli/verdict.js",
+    "dist/cli/verdict.d.ts",
+    "README.md",
+    "dist/cli/power.js",
+    "dist/cli/power.d.ts"
+  ]
+}
