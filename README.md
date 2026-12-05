@@ -6,7 +6,7 @@ You changed a retry policy, added a tool, or swapped the context strategy, then 
 
 ![Overview: two harnesses, the tasks that differ, and the paired test](docs/overview.png)
 
-It is a small web app that runs in your browser. It never calls a model. You record runs from your own agent, export them as one JSON file, and import that file. Nothing is uploaded anywhere, and the page makes no third-party requests: the fonts ship with the app.
+It is a small web app that runs in your browser. The app never calls a model. You record runs from your own agent (or with the `record` command below), export them as one JSON file, and import that file. Nothing is uploaded anywhere, and the page makes no third-party requests: the fonts ship with the app.
 
 ## What you get
 
@@ -52,7 +52,7 @@ For imported runs, an optional **Adapter metrics** panel on the experiment page 
 - **Efficiency:** passing runs per 1,000 tokens. It needs `tokens` on every run. If any run leaves it out, the panel says so instead of showing an inflated number.
 - **Hallucination rate:** the share of runs that called a tool the harness does not register (`errorKind: "unknown_tool"`) or that the file marks `outcome.hallucinated: true`. Your grader decides `hallucinated`, for example an answer with a number, price, or document fact the tools never returned. When no run reports it, only unknown-tool calls count, so the rate is a lower bound, and the panel shows how many runs were judged.
 
-They are not tested for significance. keel's live-endpoint proxy was not ported: HarnessBench still never calls a model.
+They are not tested for significance. keel's live-endpoint proxy was not ported: the web app still never calls a model. keel's command-line runner was, as `npm run record` below.
 
 ## Import real runs
 
@@ -115,6 +115,24 @@ That fragment shows the shape. A real file needs a run for every task on every h
   4. Any error that never recovered.
 - When no rule matches, the diagnosis says the evidence is not enough.
 - The importer rejects a file unless every task has the same number of runs on every harness. Otherwise the columns would not be comparable.
+
+### From a model endpoint (`record`)
+
+To compare two models or adapters on tool-calling tasks without writing a recorder, describe the tasks and one OpenAI-compatible endpoint per harness in a spec file, and let `record` run them:
+
+```bash
+npm run record -- examples/record-spec.json --trials 3 --out runs.json
+node --experimental-strip-types src/cli/verdict.ts runs.json --format markdown
+```
+
+- Any `/chat/completions` server works, including local ones (Ollama, vLLM, llama.cpp, LM Studio). It runs on your machine. The web app has no endpoint proxy.
+- Each task has a `prompt`, the text the final answer must contain (`expect`), and scripted `tools`: each returns the `result` you give it, so a run measures the model, not a live service. `failFirst` makes a tool's first call in each run fail, so recovery can be measured. A call to an unlisted tool is recorded as `unknown_tool`, and missing arguments as `invalid_args`.
+- A task passes when every required tool was called successfully and the answer contains `expect`. On a `grounding` task, a failed run is marked `outcome.hallucinated` (keel's rule).
+- Keys come from each harness's `apiKeyEnv`, else `HARNESSBENCH_API_KEY`, else `OPENAI_API_KEY`, and are never written to the file. The harness config in the file records the endpoint's origin, model, temperature, round limit and system prompt.
+- An endpoint error or a run that never answers is recorded as an `unavailable` or `step_limit` error and fails, so every task keeps the same number of runs.
+- keel task files work too: `title` for `name`, and a single `tool` for `tools`.
+
+This is keel's `run` command, ported. Its ten built-in tasks are not: three of them are in `examples/record-spec.json`.
 
 ### From Inspect AI logs
 
