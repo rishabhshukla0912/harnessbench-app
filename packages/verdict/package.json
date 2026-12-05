@@ -19,12 +19,15 @@
     }
   },
   "bin": {
-    "harnessbench-verdict": "dist/cli/verdict.js"
+    "harnessbench-verdict": "dist/cli/verdict.js",
+    "harnessbench-power": "dist/cli/power.js"
   },
   "files": [
     "dist/lib/verdict",
     "dist/cli/verdict.js",
     "dist/cli/verdict.d.ts",
-    "README.md"
+    "README.md",
+    "dist/cli/power.js",
+    "dist/cli/power.d.ts"
   ]
 }

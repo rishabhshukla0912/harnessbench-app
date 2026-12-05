@@ -159,3 +159,16 @@ Bootstrap options: `{ resamples?: number (≥ 2000), seed?: number, level?: numb
 | Three candidates, no effect, 60 tasks, 4,000 datasets | `simulation.test.ts` | any false "holds": unadjusted 8.5%, Holm 2.3%. The test requires ≤ 5% with Holm. |
 
 The simulations are seeded and single-threaded, so they print the same numbers on every run. The golden fixtures are regenerated with `python3 scripts/golden/make_golden.py` (needs SciPy and NumPy), which records the library versions it used.
+
+## Planning: power
+
+`npm run power -- --tasks 22,163 --samples 8 --gain 0.10 --bar 0.10 --format markdown` simulates suites with a true relative gain and runs each one through `verdict()`, so the numbers reflect the real decision rule. Each task's baseline pass probability is uniform on `--base-rate` (default 0.2 to 0.8), and the candidate's is that times 1 + gain. It reports how often the paired test is significant, how often the bar clears, and how often the call goes the wrong way.
+
+A bar set at the gain you expect clears rarely, at any suite size: the interval's lower bound sits below the true value most of the time. With a true +10% gain, 8 samples and the +10% bar, 300 suites per row gave:
+
+| Tasks | Significant | Clears the bar |
+| --- | --- | --- |
+| 22 | 15.0% | 3.3% |
+| 163 | 76.7% | 2.7% |
+
+With a true +25% gain, the bar cleared 30.7% of the time at 22 tasks and 97.0% at 163.

@@ -18,7 +18,8 @@
     "format": "prettier --write .",
     "schema": "node --experimental-strip-types --no-warnings scripts/runs-schema.ts",
     "import:inspect": "node --experimental-strip-types --no-warnings src/cli/import-inspect.ts",
-    "build:verdict": "node --experimental-strip-types --no-warnings scripts/build-verdict.ts"
+    "build:verdict": "node --experimental-strip-types --no-warnings scripts/build-verdict.ts",
+    "power": "node --experimental-strip-types --no-warnings src/cli/power.ts"
   },
   "overrides": {
     "nf3": "0.3.17"

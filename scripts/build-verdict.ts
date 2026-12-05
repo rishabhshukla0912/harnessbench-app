@@ -12,9 +12,11 @@ const pkg = `${root}packages/verdict/`;
 rmSync(`${pkg}dist`, { recursive: true, force: true });
 execFileSync(process.execPath, [`${root}node_modules/typescript/bin/tsc`, "-p", `${root}tsconfig.verdict.json`], { stdio: "inherit" });
 
-const cli = `${pkg}dist/cli/verdict.js`;
-const body = readFileSync(cli, "utf8").replace(/^#!.*\n/, "");
-writeFileSync(cli, `#!/usr/bin/env node\n${body}`, { mode: 0o755 });
+for (const name of ["verdict", "power"]) {
+  const cli = `${pkg}dist/cli/${name}.js`;
+  const body = readFileSync(cli, "utf8").replace(/^#!.*\n/, "");
+  writeFileSync(cli, `#!/usr/bin/env node\n${body}`, { mode: 0o755 });
+}
 
 const { ENGINE_VERSION } = await import("../src/lib/verdict/verdict.ts");
 const manifest = JSON.parse(readFileSync(`${pkg}package.json`, "utf8"));
