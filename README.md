@@ -44,11 +44,12 @@ Task success also carries a 95% task-level bootstrap interval: tasks are resampl
 
 ### Adapter metrics
 
-For imported runs, an optional **Adapter metrics** panel on the experiment page (and the JSON export) adds three descriptive numbers per harness, ported from keel:
+For imported runs, an optional **Adapter metrics** panel on the experiment page (and the JSON export) adds four descriptive numbers per harness, ported from keel:
 
 - **pass@1 and pass@k:** the unbiased estimator 1 − C(n−c, k)/C(n, k) per task, averaged over tasks. pass@k needs at least 2 attempts per task.
 - **Recovery rate:** of the runs that saw a tool error, the share that later had a successful tool event and passed.
 - **Tool-call accuracy:** the share of tool calls not marked `unknown_tool` or `invalid_args`.
+- **Efficiency:** passing runs per 1,000 tokens. It needs `tokens` on every run. If any run leaves it out, the panel says so instead of showing an inflated number.
 
 They are not tested for significance. keel's live-endpoint proxy was not ported: HarnessBench still never calls a model.
 

@@ -16,6 +16,7 @@ import {
   seconds,
   spreadText,
   summarize,
+  tokens,
   usd,
   type PairedComparison,
 } from "@/lib/harness/metrics";
@@ -519,7 +520,7 @@ function rate(value: number | null): string {
   return value == null ? "n/a" : pct(value);
 }
 
-/** Optional: recovery rate, unbiased pass@k and tool-call accuracy, read from the imported traces. */
+/** Optional: recovery rate, unbiased pass@k, tool-call accuracy and efficiency, read from the imported traces. */
 function AdapterMetricsPanel({ runs, harnesses }: { runs: ExecutionRun[]; harnesses: { id: string; name: string }[] }) {
   const metrics = harnesses.map((harness) => ({ ...harness, m: adapterMetrics(runs, harness.id) }));
   const k = Math.min(...metrics.map((item) => item.m.k));
@@ -539,6 +540,16 @@ function AdapterMetricsPanel({ runs, harnesses }: { runs: ExecutionRun[]; harnes
       label: "Tool-call accuracy",
       hint: "Calls not marked unknown_tool or invalid_args.",
       read: (m) => (m.toolAccuracy.rate == null ? "no tool calls" : `${pct(m.toolAccuracy.rate)} · ${m.toolAccuracy.accurate}/${m.toolAccuracy.calls}`),
+    },
+    {
+      label: "Efficiency",
+      hint: "Passing runs per 1,000 tokens. Needs tokens on every run.",
+      read: (m) =>
+        m.efficiency.perThousandTokens == null
+          ? m.efficiency.runs
+            ? "tokens not reported"
+            : "n/a"
+          : `${m.efficiency.perThousandTokens.toFixed(2)} · ${m.efficiency.passed}/${tokens(m.efficiency.tokens)}`,
     },
   ];
   return (
