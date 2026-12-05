@@ -176,7 +176,11 @@ export type ExecutionRun = {
   status: "passed" | "failed";
   startedAt: string;
   durationMs: number;
+  /** False when an imported run had neither durationMs nor a time on every event. Then durationMs is 0 and means nothing. */
+  timed?: boolean;
   costUsd: number;
+  /** False when an imported run left costUsd out. Then costUsd is 0 and means nothing. */
+  costReported?: boolean;
   tokens: number;
   toolCalls: number;
   retries: number;

@@ -65,8 +65,11 @@ const eventSchema = z.object({
   id: id.optional(),
   parent: id.optional(),
   type: z.enum(EVENT_TYPES),
-  /** Milliseconds since the attempt started. */
-  t: z.number().nonnegative(),
+  /**
+   * Milliseconds since the attempt started. Optional: leave it out when the recorder has no clock.
+   * Events keep file order, and latency reads as not reported unless the run gives durationMs.
+   */
+  t: z.number().nonnegative().optional(),
   title: z.string().max(300).optional(),
   tool: z.string().min(1).max(120).optional(),
   args: z.unknown().optional(),
@@ -86,7 +89,7 @@ const runSchema = z.object({
   costUsd: z.number().nonnegative().optional(),
   tokens: z.number().int().nonnegative().optional(),
   durationMs: z.number().nonnegative().optional(),
-  events: z.array(eventSchema).max(2000),
+  events: z.array(eventSchema).max(10_000),
   outcome: z
     .object({
       answer: z.string().max(20000).optional(),
@@ -124,12 +127,12 @@ const fileSchema = z.object({
       }),
     )
     .min(1)
-    .max(500),
+    .max(10_000),
   harnesses: z
     .array(z.object({ id, name: z.string().min(1).max(120), config: z.record(z.string(), z.unknown()).optional() }))
     .min(2, { error: "An experiment compares at least two harnesses." })
     .max(10),
-  runs: z.array(runSchema).min(1).max(5000),
+  runs: z.array(runSchema).min(1).max(200_000),
 });
 
 /** The runs file shape. `schema/runs.schema.json` is generated from it (npm run schema). */
@@ -140,8 +143,11 @@ type ParsedFile = z.output<typeof fileSchema>;
 type ParsedRun = ParsedFile["runs"][number];
 type ParsedEvent = ParsedRun["events"][number];
 
-/** An event after import: our id, its place in the trace, and its tool (inherited from the parent call if absent). */
-type Step = { id: string; index: number; tool: string | undefined; source: ParsedEvent };
+/**
+ * An event after import: our id, its place in the trace, its time (an event without one takes the
+ * time of the event before it), and its tool (inherited from the parent call if absent).
+ */
+type Step = { id: string; index: number; t: number; tool: string | undefined; source: ParsedEvent };
 
 export function parseRunsFile(
   raw: unknown,
@@ -333,7 +339,9 @@ function toExecutionRun(input: {
   const assertions = gradeChecks(checks, observed);
   const passed = assertions.every((item) => item.passed);
   const failedChecks = checks.filter((_, index) => !assertions[index].passed);
-  const lastT = steps.length ? steps[steps.length - 1].source.t : 0;
+  const lastT = steps.length ? steps[steps.length - 1].t : 0;
+  // A run is timed when it reports its duration, or when every event carries a time.
+  const timed = run.durationMs !== undefined || (run.events.length > 0 && run.events.every((event) => event.t !== undefined));
 
   return {
     id: `${input.experimentId}:${run.task}:${input.harnessId}:r${input.trial}`,
@@ -348,8 +356,10 @@ function toExecutionRun(input: {
     adapter: input.adapter,
     status: passed ? "passed" : "failed",
     startedAt: input.startedAt,
-    durationMs: Math.round(run.durationMs ?? lastT),
+    durationMs: timed ? Math.round(run.durationMs ?? lastT) : 0,
+    timed,
     costUsd: run.costUsd ?? 0,
+    costReported: run.costUsd !== undefined,
     tokens: run.tokens ?? 0,
     toolCalls: steps.filter((step) => step.source.type === "tool_call").length,
     retries: steps.filter((step) => step.source.type === "retry").length,
@@ -377,10 +387,15 @@ function normalize(events: ParsedEvent[]): Step[] {
     }
     return undefined;
   };
+  let previous = 0;
   return events
-    .map((source, order) => ({ source, order }))
-    .sort((a, b) => a.source.t - b.source.t || a.order - b.order)
-    .map(({ source }, index) => ({ id: `e${index}`, index, tool: toolOf(source), source }));
+    .map((source, order) => {
+      const t = source.t ?? previous;
+      previous = t;
+      return { source, order, t };
+    })
+    .sort((a, b) => a.t - b.t || a.order - b.order)
+    .map(({ source, t }, index) => ({ id: `e${index}`, index, t, tool: toolOf(source), source }));
 }
 
 function toTraceEvent(step: Step, steps: Step[]): TraceEvent {
@@ -399,7 +414,7 @@ function toTraceEvent(step: Step, steps: Step[]): TraceEvent {
     id: step.id,
     parentId: parent?.id ?? null,
     type: source.type,
-    timestampMs: source.t,
+    timestampMs: step.t,
     title: source.title?.trim() || defaultTitle(source, step.tool),
     payload,
   };

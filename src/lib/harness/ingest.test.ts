@@ -306,3 +306,65 @@ describe("validation", () => {
     assert.match(result.error, /limit 0.0001 MB/);
   });
 });
+
+describe("values the file does not report", () => {
+  const check: GraderCheck[] = [{ type: "tests_passed" }];
+
+  it("keeps file order for events without a time and marks latency not reported", () => {
+    const events: Run["events"] = [
+      { type: "model_call" },
+      { id: "c1", type: "tool_call", tool: "bash", ok: true },
+      { type: "claim" },
+    ];
+    const experiment = load(file(check, pair(events, { testsPassed: false })));
+    const run = experiment.runs[0];
+    assert.deepEqual(
+      run.events.map((event) => event.type),
+      ["model_call", "tool_call", "claim"],
+    );
+    assert.equal(run.timed, false);
+    assert.equal(run.durationMs, 0);
+    const column = summarize(experiment.runs, experiment.versionIds[0], "A");
+    assert.equal(column.latencyReported, false);
+  });
+
+  it("still times a run that gives durationMs, or a time on every event", () => {
+    const untimed: Run["events"] = [{ type: "claim" }];
+    const timed: Run["events"] = [{ type: "claim", t: 1200 }];
+    const runs: Run[] = [
+      { task: "t", harness: "a", durationMs: 5000, events: untimed, outcome: {} },
+      { task: "t", harness: "b", events: timed, outcome: {} },
+    ];
+    const experiment = load(file(check, runs));
+    assert.deepEqual(
+      experiment.runs.map((run) => [run.timed, run.durationMs]),
+      [
+        [true, 5000],
+        [true, 1200],
+      ],
+    );
+  });
+
+  it("marks cost not reported when any run leaves it out", () => {
+    const runs: Run[] = [
+      { task: "t", harness: "a", costUsd: 0.5, events: [], outcome: {} },
+      { task: "t", harness: "b", events: [], outcome: {} },
+    ];
+    const experiment = load(file(check, runs));
+    const [a, b] = experiment.versionIds.map((id) => summarize(experiment.runs, id, id));
+    assert.equal(a.costReported, true);
+    assert.equal(b.costReported, false);
+  });
+
+  it("accepts more than 500 tasks and 5,000 runs", () => {
+    const tasks = Array.from({ length: 2600 }, (_, i) => ({ id: `t${i}`, name: `Task ${i}`, checks: check }));
+    const runs: Run[] = tasks.flatMap((task) => [
+      { task: task.id, harness: "a", events: [], outcome: { testsPassed: true } },
+      { task: task.id, harness: "b", events: [], outcome: { testsPassed: false } },
+    ]);
+    // Past the browser's storage limit, so this is a command-line load.
+    const result = parseRunsFile(file(check, runs, { tasks }), NOW, { maxChars: Infinity });
+    if ("error" in result) assert.fail(result.error);
+    assert.equal(result.experiment.runs.length, 5200);
+  });
+});
