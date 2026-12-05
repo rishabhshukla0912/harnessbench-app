@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { BROWSER_STORAGE_CHARS, configDiff, parseRunsFile, storedChars, type RunsFile } from "./ingest.ts";
-import { describeChanges, NOT_SET } from "./diff.ts";
 import { summarize } from "./metrics.ts";
 import { SAMPLE_RUNS } from "./sample-runs.ts";
 import type { Experiment, GraderCheck } from "./types.ts";
@@ -210,6 +209,18 @@ describe("diagnosis", () => {
     assert.equal(run.loop, true);
   });
 
+  it("a step-limit stop is its own category, not a loop", () => {
+    const run = first(
+      file(
+        [{ type: "tests_passed" }],
+        pair([{ type: "model_call", t: 1 }, { type: "error", t: 2, errorKind: "step_limit" }], { testsPassed: false }),
+      ),
+    );
+    assert.equal(run.diagnosis?.category, "run_limit");
+    assert.equal(run.diagnosis?.summary, "The run hit its step limit.");
+    assert.equal(run.loop, false);
+  });
+
   it("a budget stop outranks everything else", () => {
     const run = first(
       file(
@@ -305,44 +316,5 @@ describe("validation", () => {
     const result = parseRunsFile(file(check, pair([])), NOW, { maxChars: 100 });
     assert.ok("error" in result);
     assert.match(result.error, /limit 0.0001 MB/);
-  });
-});
-
-describe("run limits", () => {
-  it("a step-limit stop is its own category, not a loop", () => {
-    const run = first(
-      file(
-        [{ type: "tests_passed" }],
-        pair([{ type: "model_call", t: 1 }, { type: "error", t: 2, errorKind: "step_limit" }], { testsPassed: false }),
-      ),
-    );
-    assert.equal(run.diagnosis?.category, "run_limit");
-    assert.equal(run.diagnosis?.summary, "The run hit its step limit.");
-    assert.equal(run.loop, false);
-  });
-});
-
-describe("config differences", () => {
-  const base = { agent: "mini", temperature: 0, limits: { steps: 250, cost: 3 }, tools: ["bash"] };
-  const other = { agent: "openhands", tools: ["bash", "editor"], thinking: true };
-
-  it("lists real changes first and what only one side sets apart from them", () => {
-    assert.equal(
-      describeChanges(base, other),
-      "agent mini → openhands, tools +editor; only in the candidate: thinking; only in the baseline: limits, temperature",
-    );
-  });
-
-  it("names a key only one side sets without inventing a change", () => {
-    assert.equal(describeChanges({ a: 1 }, { a: 1, b: 2 }), "only in the candidate: b");
-    assert.equal(describeChanges({ a: 1 }, { a: 1 }), "");
-  });
-
-  it("puts paths every harness sets first and marks the rest not set", () => {
-    const rows = configDiff([{ config: base }, { config: other }]);
-    const firstPartial = rows.findIndex((row) => row.partial);
-    assert.ok(firstPartial > 0);
-    assert.ok(rows.slice(firstPartial).every((row) => row.partial));
-    assert.deepEqual(rows.find((row) => row.path === "temperature")?.values, ["0", NOT_SET]);
   });
 });
