@@ -29,66 +29,75 @@ function ExperimentsPage() {
           <Link
             to="/experiments/new"
             search={{ suite: "suite_coding", versions: "" }}
-            className="inline-flex h-11 items-center rounded-md bg-brass px-4 text-sm font-medium text-brass-ink"
+            className="inline-flex h-11 items-center rounded-md bg-brass px-4 text-sm font-medium text-brass-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
           >
             New experiment
           </Link>
         }
       />
       <WorkspaceTools />
-      <ul className="mt-6 flex flex-col gap-3">
-        {experiments.map((experiment) => {
-          const suite = suiteById(experiment.suiteId, customTasks);
-          const imported = experiment.source === "imported";
-          const columns = experiment.runs.length
-            ? experiment.versionIds.map((id) => summarize(experiment.runs, id, harnessName(experiment, names, id)))
-            : [];
-          return (
-            <li key={experiment.id}>
-              <Link
-                to="/experiments/$experimentId"
-                params={{ experimentId: experiment.id }}
-                className="block rounded-lg bg-surface p-4 shadow-ring hover:bg-raised md:p-5"
-              >
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-lg font-semibold">{experiment.name}</span>
-                  <Pill tone={experiment.status === "complete" ? "pass" : "brass"}>{experiment.status}</Pill>
-                  {imported ? <Pill tone="brass">Imported runs</Pill> : <Pill tone="fail">Simulated</Pill>}
-                  {experiment.injection !== "none" ? (
-                    <Pill tone="fail">{INJECTION_META[experiment.injection].label}</Pill>
-                  ) : null}
-                  {(experiment.repeats ?? 1) > 1 ? <Pill>{experiment.repeats} repeats</Pill> : null}
-                </span>
-                <span className="mt-2 block text-sm text-muted">
-                  {imported
-                    ? `${experiment.tasks?.length ?? 0} tasks · ${formatWhen(experiment.createdAt)}`
-                    : `${suite?.name ?? experiment.suiteId} · seed ${experiment.seed} · ${formatWhen(experiment.createdAt)}`}
-                </span>
-                {experiment.note ? <span className="mt-2 block text-sm">{experiment.note}</span> : null}
-                {columns.length > 0 ? (
-                  <span className="mt-4 grid gap-2 sm:grid-cols-2">
-                    {columns.map((column) => (
-                      <span key={column.versionId} className="rounded-md bg-bg px-3 py-2">
-                        <span className="block text-sm">{column.name}</span>
-                        <span className="mt-1 block font-mono text-sm tabular-nums">
-                          {pct(column.successRate)} · {column.successes}/{column.attempts}
-                          {spreadText(column.successLow, column.successHigh)
-                            ? ` · ${spreadText(column.successLow, column.successHigh)}`
-                            : ""}
-                        </span>
-                      </span>
-                    ))}
+      {experiments.length === 0 ? (
+        <Panel className="mt-6 text-center">
+          <p className="text-sm font-medium">No experiments yet</p>
+          <p className="mt-1 text-sm text-muted">
+            Create one or import a runs file to see a paired comparison.
+          </p>
+        </Panel>
+      ) : (
+        <ul className="mt-6 flex flex-col gap-3">
+          {experiments.map((experiment) => {
+            const suite = suiteById(experiment.suiteId, customTasks);
+            const imported = experiment.source === "imported";
+            const columns = experiment.runs.length
+              ? experiment.versionIds.map((id) => summarize(experiment.runs, id, harnessName(experiment, names, id)))
+              : [];
+            return (
+              <li key={experiment.id}>
+                <Link
+                  to="/experiments/$experimentId"
+                  params={{ experimentId: experiment.id }}
+                  className="block rounded-lg bg-surface p-4 shadow-ring transition-colors hover:bg-raised md:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
+                >
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-lg font-semibold">{experiment.name}</span>
+                    <Pill tone={experiment.status === "complete" ? "pass" : "brass"}>{experiment.status}</Pill>
+                    {imported ? <Pill tone="brass">Imported runs</Pill> : <Pill tone="fail">Simulated</Pill>}
+                    {experiment.injection !== "none" ? (
+                      <Pill tone="fail">{INJECTION_META[experiment.injection].label}</Pill>
+                    ) : null}
+                    {(experiment.repeats ?? 1) > 1 ? <Pill>{experiment.repeats} repeats</Pill> : null}
                   </span>
-                ) : (
-                  <Panel className="mt-3">
-                    <span className="text-sm text-muted">Workers are still on this comparison.</span>
-                  </Panel>
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className="mt-2 block text-sm text-muted">
+                    {imported
+                      ? `${experiment.tasks?.length ?? 0} tasks · ${formatWhen(experiment.createdAt)}`
+                      : `${suite?.name ?? experiment.suiteId} · seed ${experiment.seed} · ${formatWhen(experiment.createdAt)}`}
+                  </span>
+                  {experiment.note ? <span className="mt-2 block text-sm">{experiment.note}</span> : null}
+                  {columns.length > 0 ? (
+                    <span className="mt-4 grid gap-2 sm:grid-cols-2">
+                      {columns.map((column) => (
+                        <span key={column.versionId} className="rounded-md bg-bg px-3 py-2">
+                          <span className="block text-sm">{column.name}</span>
+                          <span className="mt-1 block font-mono text-sm tabular-nums">
+                            {pct(column.successRate)} · {column.successes}/{column.attempts}
+                            {spreadText(column.successLow, column.successHigh)
+                              ? ` · ${spreadText(column.successLow, column.successHigh)}`
+                              : ""}
+                          </span>
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <Panel className="mt-3">
+                      <span className="text-sm text-muted">Workers are still on this comparison.</span>
+                    </Panel>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </AppShell>
   );
 }
