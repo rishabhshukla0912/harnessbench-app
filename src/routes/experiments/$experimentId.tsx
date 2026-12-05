@@ -520,7 +520,7 @@ function rate(value: number | null): string {
   return value == null ? "n/a" : pct(value);
 }
 
-/** Optional: recovery rate, unbiased pass@k, tool-call accuracy and efficiency, read from the imported traces. */
+/** Optional: recovery rate, unbiased pass@k, tool-call accuracy, efficiency and hallucination rate, read from the imported traces. */
 function AdapterMetricsPanel({ runs, harnesses }: { runs: ExecutionRun[]; harnesses: { id: string; name: string }[] }) {
   const metrics = harnesses.map((harness) => ({ ...harness, m: adapterMetrics(runs, harness.id) }));
   const k = Math.min(...metrics.map((item) => item.m.k));
@@ -550,6 +550,16 @@ function AdapterMetricsPanel({ runs, harnesses }: { runs: ExecutionRun[]; harnes
             ? "tokens not reported"
             : "n/a"
           : `${m.efficiency.perThousandTokens.toFixed(2)} · ${m.efficiency.passed}/${tokens(m.efficiency.tokens)}`,
+    },
+    {
+      label: "Hallucination rate",
+      hint: "Runs that called an unregistered tool, or that the runs file marks outcome.hallucinated. Lower is better.",
+      read: (m) =>
+        m.hallucination.rate == null
+          ? "n/a"
+          : `${pct(m.hallucination.rate)} · ${m.hallucination.hallucinated}/${m.hallucination.runs}${
+              m.hallucination.judged < m.hallucination.runs ? ` · ${m.hallucination.judged} judged` : ""
+            }`,
     },
   ];
   return (

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { adapterMetrics, runRecovered, toolCallAccuracy } from "./adapter-metrics.ts";
+import { adapterMetrics, runHallucinated, runRecovered, toolCallAccuracy } from "./adapter-metrics.ts";
 import { parseRunsFile, type RunsFile } from "./ingest.ts";
 import type { ExecutionRun } from "./types.ts";
 
 type Ev = RunsFile["runs"][number]["events"][number];
 
 function file(
-  input: { task: string; harness: string; events: Ev[]; passed: boolean; tokens?: number }[],
+  input: { task: string; harness: string; events: Ev[]; passed: boolean; tokens?: number; hallucinated?: boolean }[],
 ): ExecutionRun[] {
   // The importer needs two harnesses. Single-harness fixtures get a copy under "pad", dropped again below.
   const single = new Set(input.map((run) => run.harness)).size === 1;
@@ -26,7 +26,10 @@ function file(
         harness: run.harness,
         events: run.events,
         ...(run.tokens === undefined ? {} : { tokens: run.tokens }),
-        outcome: { testsPassed: run.passed },
+        outcome: {
+          testsPassed: run.passed,
+          ...(run.hallucinated === undefined ? {} : { hallucinated: run.hallucinated }),
+        },
       })),
     },
     "2026-12-05T00:00:00.000Z",
@@ -185,5 +188,38 @@ describe("efficiency", () => {
   it("is null with no runs", () => {
     const runs = file([{ task: "a", harness: "x", events: ok(0, "c1"), passed: true, tokens: 10 }]);
     assert.equal(adapterMetrics(runs, "nobody").efficiency.perThousandTokens, null);
+  });
+});
+
+describe("hallucination rate", () => {
+  const unknown: Ev[] = [
+    { id: "c1", type: "tool_call", t: 0, tool: "made_up" },
+    { parent: "c1", type: "tool_result", t: 1, ok: false, errorKind: "unknown_tool" },
+  ];
+
+  it("counts unknown-tool calls and runs the file marks hallucinated, over all runs", () => {
+    const runs = file([
+      { task: "a", harness: "x", events: unknown, passed: false },
+      { task: "b", harness: "x", events: ok(0, "c1"), passed: true, hallucinated: true },
+      { task: "c", harness: "x", events: ok(0, "c1"), passed: true, hallucinated: false },
+      { task: "d", harness: "x", events: ok(0, "c1"), passed: true },
+    ]);
+    assert.deepEqual(
+      runs.map((run) => runHallucinated(run)),
+      [true, true, false, false],
+    );
+    const m = adapterMetrics(runs, runs[0].harnessVersionId);
+    assert.deepEqual(m.hallucination, { runs: 4, hallucinated: 2, judged: 2, rate: 0.5 });
+  });
+
+  it("an unknown-tool call counts even when the grader said grounded", () => {
+    const [run] = file([{ task: "a", harness: "x", events: unknown, passed: false, hallucinated: false }]);
+    assert.equal(runHallucinated(run), true);
+  });
+
+  it("reads null from files that do not report it, and is null with no runs", () => {
+    const [run] = file([{ task: "a", harness: "x", events: ok(0, "c1"), passed: true }]);
+    assert.equal(run.hallucinated, null);
+    assert.equal(adapterMetrics([], "nobody").hallucination.rate, null);
   });
 });

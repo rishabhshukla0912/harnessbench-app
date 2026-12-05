@@ -183,6 +183,8 @@ export type ExecutionRun = {
   loop: boolean;
   policyViolated: boolean;
   recoveredFrom: Injection | null;
+  /** From `outcome.hallucinated` in a runs file. Null or missing when the file did not judge it. */
+  hallucinated?: boolean | null;
   events: TraceEvent[];
   evaluation: EvaluationResult;
   diagnosis: FailureDiagnosis | null;

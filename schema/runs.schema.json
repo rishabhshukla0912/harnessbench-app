@@ -378,6 +378,9 @@
                 "additionalProperties": {
                   "type": "boolean"
                 }
+              },
+              "hallucinated": {
+                "type": "boolean"
               }
             }
           }

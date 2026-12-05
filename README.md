@@ -44,12 +44,13 @@ Task success also carries a 95% task-level bootstrap interval: tasks are resampl
 
 ### Adapter metrics
 
-For imported runs, an optional **Adapter metrics** panel on the experiment page (and the JSON export) adds four descriptive numbers per harness, ported from keel:
+For imported runs, an optional **Adapter metrics** panel on the experiment page (and the JSON export) adds five descriptive numbers per harness, ported from keel:
 
 - **pass@1 and pass@k:** the unbiased estimator 1 − C(n−c, k)/C(n, k) per task, averaged over tasks. pass@k needs at least 2 attempts per task.
 - **Recovery rate:** of the runs that saw a tool error, the share that later had a successful tool event and passed.
 - **Tool-call accuracy:** the share of tool calls not marked `unknown_tool` or `invalid_args`.
 - **Efficiency:** passing runs per 1,000 tokens. It needs `tokens` on every run. If any run leaves it out, the panel says so instead of showing an inflated number.
+- **Hallucination rate:** the share of runs that called a tool the harness does not register (`errorKind: "unknown_tool"`) or that the file marks `outcome.hallucinated: true`. Your grader decides `hallucinated`, for example an answer with a number, price, or document fact the tools never returned. When no run reports it, only unknown-tool calls count, so the rate is a lower bound, and the panel shows how many runs were judged.
 
 They are not tested for significance. keel's live-endpoint proxy was not ported: HarnessBench still never calls a model.
 
@@ -101,7 +102,7 @@ That fragment shows the shape. A real file needs a run for every task on every h
 | `passed` | On `verification` events, for tests the agent ran itself. |
 | `data` | Extra values to show in the trace. |
 
-**Outcome** is what your environment observed after the attempt: `answer`, `testsPassed` (hidden tests), `patchApplied`, `commandFinished`, `citations`, `factHeld`, `scores`.
+**Outcome** is what your environment observed after the attempt: `answer`, `testsPassed` (hidden tests), `patchApplied`, `commandFinished`, `citations`, `factHeld`, `scores`, and `hallucinated` (your grader's call that the answer states facts the tools did not return; read only by the hallucination rate, not by checks).
 
 ### How grading and diagnosis work
 
