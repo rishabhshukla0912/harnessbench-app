@@ -26,6 +26,7 @@ import { formatP } from "../lib/verdict/paired-test.ts";
 type Experiment = {
   id: string;
   versionIds: string[];
+  harnesses?: { versionId: string; name: string }[];
   runs: { taskId: string; harnessVersionId: string; evaluation: { passed: boolean }; tokens?: number; costUsd?: number }[];
 };
 
@@ -41,6 +42,8 @@ Options:
   --level <x>                interval level (default 0.95)
   --min-relative-gain <x>    add a bar: relative-gain lower bound at least x (0.10 = +10%)
   --allow-more-tokens        with a bar, do not require tokens to be not higher
+  --all-pairs                compare every pair of harnesses, Holm-adjusted across all pairs,
+                             so the result does not depend on the choice of baseline
   --format json|markdown     output format (default json)
   --fail-on-regression       exit 1 when a candidate is significantly worse
   -h, --help                 show this help
@@ -114,6 +117,9 @@ export function parseArgs(argv: string[]): Args {
       case "--fail-on-regression":
         args.failOnRegression = true;
         break;
+      case "--all-pairs":
+        args.overrides.pairs = "all";
+        break;
       default:
         if (arg.startsWith("-") && arg !== "-") fail(`unknown option ${arg}\n\n${USAGE}`);
         if (fileSet) fail("only one input file");
@@ -124,7 +130,10 @@ export function parseArgs(argv: string[]): Args {
   return args;
 }
 
-async function toInput(raw: unknown): Promise<VerdictInput> {
+/** The input, and display names by harness id when the file gives them (runs files do). */
+type Loaded = { input: VerdictInput; names: Map<string, string> };
+
+async function toInput(raw: unknown): Promise<Loaded> {
   if (!raw || typeof raw !== "object") fail("input must be a JSON object");
   const kind = (raw as { kind?: unknown }).kind;
   if (kind === "harnessbench-runs") {
@@ -154,15 +163,19 @@ async function toInput(raw: unknown): Promise<VerdictInput> {
       tokens: run.tokens,
       costUsd: run.costUsd,
     }));
-    return { results, harnesses: experiment.versionIds.map(fileId) };
+    const names = new Map(
+      (experiment.harnesses ?? []).map((harness) => [fileId(harness.versionId), harness.name]),
+    );
+    return { input: { results, harnesses: experiment.versionIds.map(fileId) }, names };
   }
   if (kind !== undefined && kind !== VERDICT_INPUT_KIND) fail(`unknown kind "${String(kind)}"`);
-  return raw as VerdictInput;
+  return { input: raw as VerdictInput, names: new Map() };
 }
 
 const pct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : "unbounded");
 
-export function toMarkdown(v: Verdict): string {
+export function toMarkdown(v: Verdict, names: Map<string, string> = new Map()): string {
+  const name = (id: string) => names.get(id) ?? id;
   const lines: string[] = ["## HarnessBench verdict", ""];
   lines.push(
     "| Harness | Tasks | Passed | Pass rate | 95% task bootstrap |",
@@ -171,7 +184,7 @@ export function toMarkdown(v: Verdict): string {
   for (const h of v.harnesses) {
     const band = h.interval ? `${pct(h.interval.low)} to ${pct(h.interval.high)}` : "n/a";
     lines.push(
-      `| ${h.harness}${h.harness === v.baseline ? " (baseline)" : ""} | ${h.tasks} | ${h.successes}/${h.attempts} | ${pct(h.passRate)} | ${band} |`,
+      `| ${name(h.harness)}${h.harness === v.baseline ? " (baseline)" : ""} | ${h.tasks} | ${h.successes}/${h.attempts} | ${pct(h.passRate)} | ${band} |`,
     );
   }
   lines.push("");
@@ -180,11 +193,13 @@ export function toMarkdown(v: Verdict): string {
       v.multiplicity.method === "holm"
         ? `${formatP(c.p)}, Holm-adjusted ${formatP(c.pAdjusted).replace("p ", "")}`
         : formatP(c.p);
+    const cand = name(c.candidate);
+    const base = name(c.baseline);
     const call = c.significant
-      ? `unlikely to be chance (${c.leader === "candidate" ? c.candidate : c.baseline} leads)`
+      ? `unlikely to be chance (${c.leader === "candidate" ? cand : base} leads)`
       : "could be chance";
     lines.push(
-      `**${c.candidate} vs ${c.baseline}:** ${c.candidateBetter} tasks favor ${c.candidate}, ${c.baselineBetter} favor ${c.baseline}, ${c.same} the same (${c.method === "mcnemar" ? "exact McNemar" : "sign-flip permutation test over tasks"}, ${p}). ${call[0].toUpperCase()}${call.slice(1)}.`,
+      `**${cand} vs ${base}:** ${c.candidateBetter} tasks favor ${cand}, ${c.baselineBetter} favor ${base}, ${c.same} the same (${c.method === "mcnemar" ? "exact McNemar" : "sign-flip permutation test over tasks"}, ${p}). ${call[0].toUpperCase()}${call.slice(1)}.`,
     );
     if (c.difference)
       lines.push(
@@ -220,7 +235,8 @@ async function main() {
   } catch (error) {
     fail(`not valid JSON: ${(error as Error).message}`);
   }
-  const input = { ...(await toInput(raw)), ...args.overrides };
+  const loaded = await toInput(raw);
+  const input = { ...loaded.input, ...args.overrides };
   if (args.minGain !== undefined)
     input.bar = { minRelativeGain: args.minGain, tokensNotHigher: !args.allowMoreTokens };
   let result: Verdict;
@@ -229,12 +245,20 @@ async function main() {
   } catch (error) {
     fail((error as Error).message);
   }
+  // JSON keeps the engine's ids; a runs file's display names ride along as `names`.
+  const json = loaded.names.size ? { ...result, names: Object.fromEntries(loaded.names) } : result;
   process.stdout.write(
-    args.format === "markdown" ? toMarkdown(result) : `${JSON.stringify(result, null, 2)}\n`,
+    args.format === "markdown"
+      ? toMarkdown(result, loaded.names)
+      : `${JSON.stringify(json, null, 2)}\n`,
   );
+  // A regression is a candidate significantly worse than the baseline. With --all-pairs, pairs
+  // without the baseline do not count.
   if (
     args.failOnRegression &&
-    result.comparisons.some((c) => c.significant && c.leader === "baseline")
+    result.comparisons.some(
+      (c) => c.baseline === result.baseline && c.significant && c.leader === "baseline",
+    )
   )
     process.exit(1);
 }

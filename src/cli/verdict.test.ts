@@ -53,6 +53,36 @@ describe("harnessbench-verdict CLI", () => {
     assert.equal(v.comparisons[0].candidateBetter, 1);
   });
 
+  it("prints harness names from a runs file, and keeps ids in JSON", () => {
+    const md = run(["examples/sample-runs.json", "--format", "markdown"]);
+    assert.equal(md.code, 0);
+    assert.match(md.out, /\| Generate only \(baseline\) \|/);
+    assert.match(md.out, /\*\*Test and repair vs Generate only:\*\*/);
+    const json = JSON.parse(run(["examples/sample-runs.json"]).out);
+    assert.equal(json.baseline, "generate-only");
+    assert.equal(json.names["test-and-repair"], "Test and repair");
+  });
+
+  it("--all-pairs compares every pair, and --fail-on-regression reads only baseline pairs", () => {
+    const results = [
+      ...["a", "b", "c", "d", "e", "f", "g", "h"].flatMap((task) => [
+        { task, harness: "base", passed: false },
+        { task, harness: "x", passed: true },
+        { task, harness: "y", passed: false },
+      ]),
+    ];
+    const input = JSON.stringify({ kind: "harnessbench-verdict-input", results });
+    const all = run(["-", "--all-pairs", "--fail-on-regression"], input);
+    const v = JSON.parse(all.out);
+    assert.equal(v.multiplicity.pairs, "all");
+    assert.equal(v.comparisons.length, 3);
+    // y is significantly worse than x, but x is not the baseline: no regression.
+    const yVsX = v.comparisons.find((c: { baseline: string; candidate: string }) => c.baseline === "x");
+    assert.equal(yVsX.leader, "baseline");
+    assert.equal(yVsX.significant, true);
+    assert.equal(all.code, 0);
+  });
+
   it("grades a runs file and reports the file's harness ids", () => {
     const { code, out } = run(["examples/sample-runs.json"]);
     assert.equal(code, 0);
