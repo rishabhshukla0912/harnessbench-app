@@ -267,7 +267,7 @@ function configMarkdown(
     "",
     ...changes.map((change) => `- **${change.harness}** vs ${names[0]}: ${change.summary}`),
     "",
-    "A setting one harness leaves out reads as —.",
+    "A setting some harness does not set reads as *not set*: unknown, not a change. Those rows come last.",
     "",
     row(["Setting", ...names]),
     rule(names.length + 1),

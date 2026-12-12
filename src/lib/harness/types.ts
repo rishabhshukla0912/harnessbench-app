@@ -25,6 +25,7 @@ export type FailureCategory =
   | "verification"
   | "sandbox_environment"
   | "policy"
+  | "run_limit"
   | "insufficient_evidence";
 
 export type AdapterProgram = "general_loop" | "coding_loop" | "script";
