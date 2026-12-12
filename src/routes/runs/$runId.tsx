@@ -87,8 +87,8 @@ function RunPage() {
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ["Latency", seconds(run.durationMs)],
-          ["Cost", usd(run.costUsd)],
+          ["Latency", run.timed === false ? "not reported" : seconds(run.durationMs)],
+          ["Cost", run.costReported === false ? "not reported" : usd(run.costUsd)],
           ["Tokens", run.tokens ? tokens(run.tokens) : "—"],
           ["Tool calls", String(run.toolCalls)],
         ].map(([label, value]) => (

@@ -89,13 +89,15 @@ That fragment shows the shape. A real file needs a run for every task on every h
 
 **Harnesses** carry whatever config your agent uses, as any JSON. It is hashed and diffed against the baseline.
 
-**Runs** need `task`, `harness`, and `events`. Optional: `trial` (otherwise runs number in file order), `costUsd`, `tokens`, and `durationMs` (defaults to the last event's `t`).
+**Runs** need `task`, `harness`, and `events`. Optional: `trial` (otherwise runs number in file order), `costUsd`, `tokens`, and `durationMs` (defaults to the last event's `t`). Leave out what your recorder does not know: a harness with any run missing `costUsd` shows cost as *not reported* rather than $0, and so does latency when a run has no `durationMs` and some event has no `t`.
+
+A file holds up to 10,000 tasks, 200,000 runs and 10,000 events per run. The web app's import also needs it under 2.5 MB after import; the command-line tools do not.
 
 **Events** use the types `model_call`, `tool_call`, `tool_result`, `verification`, `retry`, `claim`, `state`, `error`, `run_start`, and `run_end`, with these fields:
 
 | Field | Meaning |
 | --- | --- |
-| `t` | Milliseconds since the attempt started. |
+| `t` | Milliseconds since the attempt started. Optional: without it, events keep file order. |
 | `id`, `parent` | Optional. A result with a `parent` inherits that call's `tool`. |
 | `ok` | `true` or `false` on a call or result. |
 | `errorKind` | `timeout`, `unavailable`, `unknown_tool`, `invalid_args`, `invalid_result`, `budget`, or `step_limit`. |

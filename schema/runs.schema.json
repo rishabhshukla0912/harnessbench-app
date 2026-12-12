@@ -34,7 +34,7 @@
     },
     "tasks": {
       "minItems": 1,
-      "maxItems": 500,
+      "maxItems": 10000,
       "type": "array",
       "items": {
         "type": "object",
@@ -217,7 +217,7 @@
     },
     "runs": {
       "minItems": 1,
-      "maxItems": 5000,
+      "maxItems": 200000,
       "type": "array",
       "items": {
         "type": "object",
@@ -254,7 +254,7 @@
             "minimum": 0
           },
           "events": {
-            "maxItems": 2000,
+            "maxItems": 10000,
             "type": "array",
             "items": {
               "type": "object",
@@ -335,8 +335,7 @@
                 }
               },
               "required": [
-                "type",
-                "t"
+                "type"
               ]
             }
           },

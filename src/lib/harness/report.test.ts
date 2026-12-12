@@ -66,3 +66,26 @@ describe("fullReport", () => {
     assert.equal((all.markdown.match(/\| \d\/1 \| \d\/1 \|/g) ?? []).length, 4);
   });
 });
+
+describe("fullReport with values the file does not report", () => {
+  it("prints not reported instead of $0.00 and an event-count latency", () => {
+    const parsed = parseRunsFile({
+      kind: "harnessbench-runs",
+      version: 1,
+      name: "No cost, no clock",
+      tasks: [{ id: "t", name: "Task", checks: [{ type: "tests_passed" }] }],
+      harnesses: [
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+      ],
+      runs: [
+        { task: "t", harness: "a", costUsd: 0.4, events: [{ type: "claim" }], outcome: { testsPassed: true } },
+        { task: "t", harness: "b", events: [{ type: "claim" }], outcome: { testsPassed: false } },
+      ],
+    });
+    if ("error" in parsed) assert.fail(parsed.error);
+    const markdown = fullReport(parsed.experiment).markdown;
+    assert.match(markdown, /\| Cost per attempt \| \$0\.40 \| not reported \|/);
+    assert.match(markdown, /\| Median latency \| not reported \| not reported \|/);
+  });
+});

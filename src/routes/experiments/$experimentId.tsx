@@ -40,18 +40,28 @@ const ROWS: { key: string; label: string; hint?: string; read: (column: ReturnTy
         spreadText(column.successLow, column.successHigh),
       ),
   },
-  { key: "cps", label: "Cost per success", read: (column) => usd(column.costPerSuccess) },
+  {
+    key: "cps",
+    label: "Cost per success",
+    read: (column) => (column.costReported ? usd(column.costPerSuccess) : "not reported"),
+  },
   {
     key: "avg",
     label: "Cost per attempt",
-    read: (column) => withSpread(usd(column.avgCost), spreadText(column.avgCostLow, column.avgCostHigh, usd)),
+    read: (column) =>
+      column.costReported
+        ? withSpread(usd(column.avgCost), spreadText(column.avgCostLow, column.avgCostHigh, usd))
+        : "not reported",
   },
   {
     key: "p50",
     label: "Median latency",
-    read: (column) => withSpread(seconds(column.medianMs), spreadText(column.medianLow, column.medianHigh, seconds)),
+    read: (column) =>
+      column.latencyReported
+        ? withSpread(seconds(column.medianMs), spreadText(column.medianLow, column.medianHigh, seconds))
+        : "not reported",
   },
-  { key: "p95", label: "p95 latency", read: (column) => seconds(column.p95Ms) },
+  { key: "p95", label: "p95 latency", read: (column) => (column.latencyReported ? seconds(column.p95Ms) : "not reported") },
   { key: "retry", label: "Retries per attempt", read: (column) => column.avgRetries.toFixed(2) },
   { key: "loop", label: "Loop rate", read: (column) => pct(column.loopRate) },
   {
@@ -223,7 +233,7 @@ function ExperimentPage() {
           ) : null}
           <div className="mt-4">
             <CompareCharts
-              cost={!costless}
+              cost={!costless && columns.every((column) => column.costReported)}
               rows={columns.map((column) => {
                 const low = Math.round(column.successLow * 100);
                 const high = Math.round(column.successHigh * 100);
