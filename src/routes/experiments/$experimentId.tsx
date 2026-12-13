@@ -99,7 +99,12 @@ function ExperimentPage() {
   const imported = experiment.source === "imported";
   const suite = suiteById(experiment.suiteId, customTasks);
   const suiteName = imported ? "Imported runs" : (suite?.name ?? experiment.suiteId);
-  const tasks = experimentTasks(experiment, customTasks);
+  // Tasks whose pass rate differs from the baseline's: the only tasks the paired test counts.
+  // They go first in the matrix and are marked, so the evidence is not buried among ties.
+  const differs = differingTasks(experiment.runs, experiment.versionIds);
+  const allTasks = experimentTasks(experiment, customTasks);
+  // Exports keep the suite order; only the on-screen matrix is reordered.
+  const tasks = [...allTasks.filter((task) => differs.has(task.id)), ...allTasks.filter((task) => !differs.has(task.id))];
   // An imported file can leave cost out. Then every cost reads $0, which says nothing.
   const costless = imported && experiment.runs.every((run) => run.costUsd === 0);
   const rows = ROWS.filter((row) => !(imported && row.key === "policy") && !(costless && (row.key === "cps" || row.key === "avg")));
@@ -142,7 +147,7 @@ function ExperimentPage() {
                   suiteName,
                   insight: experimentInsight(experiment, names),
                   columns,
-                  tasks: tasks.map((task) => ({ id: task.id, name: task.name })),
+                  tasks: allTasks.map((task) => ({ id: task.id, name: task.name })),
                 }),
                 null,
                 2,
@@ -161,7 +166,7 @@ function ExperimentPage() {
                 suiteName,
                 insight: experimentInsight(experiment, names),
                 columns,
-                tasks: tasks.map((task) => ({ id: task.id, name: task.name })),
+                tasks: allTasks.map((task) => ({ id: task.id, name: task.name })),
               });
               downloadFile(`harnessbench-${fileSlug(experiment.name)}.md`, "text/markdown", body);
             }}
@@ -259,6 +264,9 @@ function ExperimentPage() {
             {(experiment.repeats ?? 1) > 1
               ? "Each cell is every repeat of that task. Open it for a miss, or the first pass if they all held."
               : "Each cell is one attempt. Open it for the trace and the grader."}
+            {differs.size
+              ? ` ${differs.size} task${differs.size === 1 ? "" : "s"} differ from the baseline. They come first, marked Differs. Only these count as evidence.`
+              : null}
           </p>
           <div className="mt-4 hidden overflow-x-auto rounded-lg bg-surface shadow-ring md:block">
             <table className="w-full min-w-[36rem] text-left text-sm">
@@ -274,9 +282,12 @@ function ExperimentPage() {
               </thead>
               <tbody>
                 {tasks.map((task) => (
-                  <tr key={task.id} className="border-b border-line last:border-0">
+                  <tr key={task.id} className={cn("border-b border-line last:border-0", differs.has(task.id) && "bg-brass/5")}>
                     <th className="px-4 py-3 font-normal">
-                      <span className="block">{task.name}</span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        {task.name}
+                        {differs.has(task.id) ? <Pill tone="brass">Differs</Pill> : null}
+                      </span>
                       <span className="mt-1 block text-xs text-faint">{task.family}</span>
                     </th>
                     {experiment.versionIds.map((versionId) => {
@@ -294,8 +305,11 @@ function ExperimentPage() {
           </div>
           <ul className="mt-4 flex flex-col gap-3 md:hidden">
             {tasks.map((task) => (
-              <li key={task.id} className="rounded-lg bg-surface p-4 shadow-ring">
-                <p className="font-medium">{task.name}</p>
+              <li key={task.id} className={cn("rounded-lg bg-surface p-4 shadow-ring", differs.has(task.id) && "bg-brass/5")}>
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  {task.name}
+                  {differs.has(task.id) ? <Pill tone="brass">Differs</Pill> : null}
+                </p>
                 <div className="mt-3 flex flex-col gap-2">
                   {experiment.versionIds.map((versionId) => (
                     <AttemptLink
@@ -459,6 +473,39 @@ function Evidence({ comparisons, name }: { comparisons: PairedComparison[]; name
 
 function withSpread(point: string, band: string | null): string {
   return band ? `${point} · ${band}` : point;
+}
+
+/**
+ * Task ids whose pass rate under some candidate differs from the baseline's (the first version).
+ * Same rule as the verdict engine's paired test: repeats are averaged into a per-task pass rate.
+ */
+function differingTasks(runs: ExecutionRun[], versionIds: string[]): Set<string> {
+  const [baseline, ...candidates] = versionIds;
+  const rates = new Map<string, { passed: number; total: number }>();
+  for (const run of runs) {
+    const key = `${run.taskId}\u0000${run.harnessVersionId}`;
+    const entry = rates.get(key) ?? { passed: 0, total: 0 };
+    entry.total += 1;
+    if (run.evaluation.passed) entry.passed += 1;
+    rates.set(key, entry);
+  }
+  const rate = (taskId: string, versionId: string) => {
+    const entry = rates.get(`${taskId}\u0000${versionId}`);
+    return entry ? entry.passed / entry.total : null;
+  };
+  const out = new Set<string>();
+  if (!baseline) return out;
+  for (const taskId of new Set(runs.map((run) => run.taskId))) {
+    const base = rate(taskId, baseline);
+    if (base === null) continue;
+    if (candidates.some((id) => {
+      const other = rate(taskId, id);
+      return other !== null && other !== base;
+    })) {
+      out.add(taskId);
+    }
+  }
+  return out;
 }
 
 function runsFor(runs: ExecutionRun[], taskId: string, versionId: string): ExecutionRun[] {
