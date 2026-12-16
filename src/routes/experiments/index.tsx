@@ -185,7 +185,7 @@ function WorkspaceTools() {
       <p className="mt-3 text-sm text-muted">
         Import takes a workspace export, a runs file recorded from your own agent (tasks with their checks, harnesses
         with their configs, and one trace per attempt; the sample shows the format), or two or more Inspect AI logs in
-        .json form, one per harness.
+        .json form, one per harness. The file is read in this browser and stored here only. Nothing is uploaded.
       </p>
       {notice ? <p className="mt-2 text-sm" role="status">{notice}</p> : null}
     </div>
