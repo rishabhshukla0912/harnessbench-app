@@ -9,8 +9,10 @@
   --color-raised: #262a22;
   --color-fg: #f3eee4;
   --color-muted: #b3ab9d;
-  --color-faint: #8a8376;
+  --color-faint: #9a9284;
   --color-line: #3a3f34;
+  /* Edges of inputs, selects and textareas. Panels keep the quiet line; a field edge needs 3:1. */
+  --color-field-line: #6a6f60;
   --color-brass: #e0a04a;
   --color-brass-ink: #24180a;
   --color-pass: #9cbf86;

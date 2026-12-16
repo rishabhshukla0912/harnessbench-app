@@ -47,7 +47,7 @@ export function SpecForm({
       {runtime.program === "script" ? (
         <Field label="Script" hint="Leave this empty to fall back to the track's default loop. A script that never patches can fail a patch check with no single cause in the trace.">
           <textarea
-            className="min-h-36 w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-sm text-fg outline-none"
+            className="min-h-36 w-full rounded-md border border-field-line bg-bg px-3 py-2 font-mono text-sm text-fg focus-visible:border-brass"
             value={runtime.script}
             spellCheck={false}
             placeholder={"read\npatch\ntest\nrepair"}

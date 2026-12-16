@@ -88,8 +88,10 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
+// No outline-none here: in Tailwind v4 that utility beats the global :focus-visible ring in
+// styles.css, which left every form field without a visible keyboard focus.
 export const controlClass =
-  "h-11 w-full rounded-md border border-line bg-bg px-3 text-sm text-fg outline-none";
+  "h-11 w-full rounded-md border border-field-line bg-bg px-3 text-sm text-fg focus-visible:border-brass";
 
 export function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
