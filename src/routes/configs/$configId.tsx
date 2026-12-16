@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/shell";
 import { AdapterPill, Button, controlClass, Field, PageHeader, Panel } from "@/components/bits";
-import { SpecForm, specLines } from "@/components/spec-form";
+import { SpecForm } from "@/components/spec-form";
+import { specLines } from "@/lib/harness/spec-lines";
 import { configHash } from "@/lib/harness/hash";
 import { SUITES, withRuntime } from "@/lib/harness/data";
 import { formatWhen } from "@/lib/harness/metrics";
@@ -17,17 +18,24 @@ function ConfigEditor() {
   const config = useBench((state) => state.configs.find((item) => item.id === configId));
   const saveVersion = useBench((state) => state.saveVersion);
   const latest = config?.versions[config.versions.length - 1];
+  const freshDraft = () => (latest && config ? withRuntime(structuredClone(latest.spec), config.adapter) : undefined);
   const [selectedId, setSelectedId] = useState(latest?.id ?? "");
-  const [draft, setDraft] = useState(latest?.spec);
+  const [draft, setDraft] = useState(freshDraft);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!latest || !config) return;
-    setSelectedId(latest.id);
-    setDraft(withRuntime(structuredClone(latest.spec), config.adapter));
-    setNote("");
-  }, [config?.id, config?.adapter, latest?.id]);
+  // Reset the editor when the harness, its adapter, or its latest version changes.
+  // Adjusting state during render (not in an effect) avoids a render with stale state.
+  const resetKey = `${config?.id}|${config?.adapter}|${latest?.id}`;
+  const [seenKey, setSeenKey] = useState(resetKey);
+  if (seenKey !== resetKey) {
+    setSeenKey(resetKey);
+    if (latest && config) {
+      setSelectedId(latest.id);
+      setDraft(freshDraft());
+      setNote("");
+    }
+  }
 
   const selected = config?.versions.find((version) => version.id === selectedId) ?? latest;
   const draftHash = draft ? configHash(draft) : "";

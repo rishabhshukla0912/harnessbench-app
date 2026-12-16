@@ -30,6 +30,14 @@ npm run dev        # http://localhost:3000
 
 The app opens on a sample import: two coding harnesses, four tasks, 1/4 vs 3/4. Two tasks flip, both one way, p = 0.50, so the verdict is *could be chance*. To try your own data, click **Import your runs** and load a runs file (format below).
 
+## Deploy your own
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frishabhshukla0912%2Fharnessbench-app)
+
+There is no backend, database or API key to set up: runs live in each visitor's browser. `npm run build` picks a deploy preset from the environment, so Vercel and Netlify need no configuration, and anywhere else `node .output/server/index.mjs` serves it (set `PORT` to change the port).
+
+Every response carries security headers, set in `vite.config.ts`: a content security policy that only allows the site's own origin, plus `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS. If you add a third-party script, font or analytics, add its origin to the policy there.
+
 ## Is the difference real?
 
 Every experiment runs the same tasks on each harness, so the comparison is paired. Tasks that pass on both or fail on both say nothing about which harness is better.

@@ -50,6 +50,9 @@ function Overview() {
           </Link>
         ) : null}
       </div>
+      <p className="mt-3 text-sm text-muted">
+        Your runs never leave this browser. Nothing is uploaded, and the page makes no third-party requests.
+      </p>
 
       {featured && base && cand && comparison ? (
         <>
