@@ -74,6 +74,42 @@ describe("harnessbench-record CLI", () => {
     }
   });
 
+  it("still writes the file but warns and exits 1 when an endpoint never answers", async () => {
+    const server = createServer((req, res) => {
+      req.resume();
+      req.on("end", () => {
+        res.statusCode = 500;
+        res.end("upstream down");
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+    const dir = mkdtempSync(join(tmpdir(), "hb-record-"));
+    const specFile = join(dir, "spec.json");
+    const outFile = join(dir, "runs.json");
+    const example = JSON.parse(readFileSync(join(root, "examples/record-spec.json"), "utf8"));
+    writeFileSync(
+      specFile,
+      JSON.stringify({
+        ...example,
+        harnesses: [
+          { id: "base", endpoint, model: "m" },
+          { id: "adapter", endpoint, model: "m" },
+        ],
+      }),
+    );
+    try {
+      const result = await run([specFile, "--task", "wx-lisbon", "-k", "1", "--out", outFile, "-q"]);
+      assert.equal(result.code, 1, result.err);
+      assert.match(result.err, /warning: 1 of 1 runs on harness "base" never got an answer from its endpoint/);
+      assert.match(result.err, /warning: 1 of 1 runs on harness "adapter"/);
+      const runs = JSON.parse(readFileSync(outFile, "utf8"));
+      assert.equal(runs.runs.length, 2);
+    } finally {
+      server.close();
+    }
+  });
+
   it("exits 2 on a bad spec or an unknown task", async () => {
     const dir = mkdtempSync(join(tmpdir(), "hb-record-"));
     const specFile = join(dir, "spec.json");

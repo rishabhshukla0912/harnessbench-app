@@ -198,6 +198,12 @@ function meanTokens(map: Map<string, TaskStats>, taskIds?: Set<string>): number 
 export function verdict(input: VerdictInput): Verdict {
   if (!input || !Array.isArray(input.results)) throw new Error("input needs a results array");
   const alpha = input.alpha ?? ALPHA;
+  // A p-value is compared against alpha, so anything outside (0, 1) turns every result
+  // significant or none: alpha 2 called p = 0.50 "unlikely to be chance".
+  if (!(alpha > 0 && alpha < 1)) throw new Error(`alpha must be between 0 and 1, got ${alpha}`);
+  // A relative gain is never below -100%, so a bar at or under -1 always clears.
+  if (input.bar && !(Number.isFinite(input.bar.minRelativeGain) && input.bar.minRelativeGain > -1))
+    throw new Error(`minRelativeGain must be above -1 (-100%), got ${input.bar.minRelativeGain}`);
   const level = input.level ?? DEFAULT_LEVEL;
   const resamples = input.resamples ?? DEFAULT_RESAMPLES;
   const seed = input.seed ?? DEFAULT_SEED;

@@ -1,5 +1,6 @@
 import { FAILURE_META } from "./catalog.ts";
 import { describeChanges } from "./diff.ts";
+import { maxOf, minOf } from "./extent.ts";
 import { formatP, taskBootstrap } from "./stats.ts";
 import { verdict, type Comparison as VerdictComparison, type Interval } from "../verdict/index.ts";
 import type { ExecutionRun, Experiment, FailureCategory, ImportedHarness } from "./types.ts";
@@ -93,12 +94,12 @@ export function summarize(runs: ExecutionRun[], versionId: string, name: string)
     successCiLow: ci?.low ?? 0,
     successCiHigh: ci?.high ?? 1,
     successCi: ci,
-    successLow: rates.length ? Math.min(...rates) : 0,
-    successHigh: rates.length ? Math.max(...rates) : 0,
-    medianLow: medians.length ? Math.min(...medians) : 0,
-    medianHigh: medians.length ? Math.max(...medians) : 0,
-    avgCostLow: costs.length ? Math.min(...costs) : 0,
-    avgCostHigh: costs.length ? Math.max(...costs) : 0,
+    successLow: minOf(rates),
+    successHigh: maxOf(rates),
+    medianLow: minOf(medians),
+    medianHigh: maxOf(medians),
+    avgCostLow: minOf(costs),
+    avgCostHigh: maxOf(costs),
   };
 }
 
@@ -329,7 +330,9 @@ function spreadSentence(experiment: Experiment, columns: ColumnSummary[]): strin
     return ` Across repeats, ${parts.join("; ")}.`;
   }
   if (columns.some((column) => spreadText(column.medianLow, column.medianHigh, seconds))) {
-    return " Pass or fail held still. Latency is the part that moved.";
+    // Says how repeats varied within each harness, not whether the harnesses differ: the old
+    // "Pass or fail held still" read as "no difference" next to a comparison that found one.
+    return " Each harness's pass rate was the same on every repeat; only latency varied between repeats.";
   }
   return "";
 }

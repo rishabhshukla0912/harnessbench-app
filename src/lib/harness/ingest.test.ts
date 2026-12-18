@@ -251,6 +251,55 @@ describe("diagnosis", () => {
   });
 });
 
+describe("diagnosis when a required tool was never called", () => {
+  const needsSearch: GraderCheck[] = [{ type: "tool_called", tool: "search" }];
+
+  it("blames a run-level error, not the agent, when the endpoint failed first", () => {
+    const run = first(
+      file(
+        needsSearch,
+        pair([
+          { type: "run_start", t: 0 },
+          { type: "error", t: 1, errorKind: "unavailable", error: "fetch failed" },
+          { type: "run_end", t: 2 },
+        ]),
+      ),
+    );
+    assert.equal(run.diagnosis?.category, "sandbox_environment");
+    assert.equal(run.diagnosis?.summary, "The run stopped on an error before it called search.");
+    assert.equal(run.diagnosis?.evidenceIds.length, 1);
+  });
+
+  it("says timed out when the run-level error is a timeout", () => {
+    const run = first(
+      file(needsSearch, pair([{ type: "error", t: 1, errorKind: "timeout" }, { type: "run_end", t: 2 }])),
+    );
+    assert.equal(run.diagnosis?.category, "sandbox_environment");
+    assert.equal(run.diagnosis?.summary, "The run timed out before it called search.");
+  });
+
+  it("names the unregistered tool the agent called instead", () => {
+    const run = first(
+      file(
+        needsSearch,
+        pair([
+          { id: "c0", type: "tool_call", t: 1, tool: "web_search" },
+          { parent: "c0", type: "tool_result", t: 2, ok: false, errorKind: "unknown_tool" },
+          { type: "claim", t: 3 },
+        ]),
+      ),
+    );
+    assert.equal(run.diagnosis?.category, "tool_selection");
+    assert.equal(run.diagnosis?.summary, "The agent called web_search, which the harness does not register.");
+  });
+
+  it("still blames the agent when nothing stopped it", () => {
+    const run = first(file(needsSearch, pair([{ type: "model_call", t: 1 }, { type: "claim", t: 2 }])));
+    assert.equal(run.diagnosis?.category, "tool_selection");
+    assert.equal(run.diagnosis?.summary, "The run ended without calling search.");
+  });
+});
+
 describe("repeats", () => {
   it("aligns explicit trial numbers so repeat k is the k-th attempt of every pair", () => {
     const runs: Run[] = ["a", "b"].flatMap((harness) =>
@@ -378,5 +427,24 @@ describe("values the file does not report", () => {
     const result = parseRunsFile(file(check, runs, { tasks }), NOW, { maxChars: Infinity });
     if ("error" in result) assert.fail(result.error);
     assert.equal(result.experiment.runs.length, 5200);
+  });
+
+  it("loads 150,000 runs without overflowing the call stack", () => {
+    // Past ~130,000 runs, Math.max(...trials) threw RangeError. The README allows 200,000.
+    const tasks = Array.from({ length: 7500 }, (_, i) => ({ id: `t${i}`, name: `Task ${i}`, checks: check }));
+    const runs: Run[] = [];
+    for (let trial = 0; trial < 10; trial++) {
+      for (const task of tasks) {
+        runs.push({ task: task.id, harness: "a", trial, events: [], outcome: { testsPassed: true } });
+        runs.push({ task: task.id, harness: "b", trial, events: [], outcome: { testsPassed: trial % 2 === 0 } });
+      }
+    }
+    const result = parseRunsFile(file(check, runs, { tasks }), NOW, { maxChars: Infinity });
+    if ("error" in result) assert.fail(result.error);
+    assert.equal(result.experiment.runs.length, 150_000);
+    assert.equal(result.experiment.repeats, 10);
+    const column = summarize(result.experiment.runs, result.experiment.versionIds[1], "B");
+    assert.equal(column.successLow, 0);
+    assert.equal(column.successHigh, 1);
   });
 });

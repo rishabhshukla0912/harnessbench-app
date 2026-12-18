@@ -55,6 +55,8 @@ export function simulatePower(options: PowerOptions): PowerResult {
   const draws = options.draws ?? 500;
   const seed = options.seed ?? 20261205;
   const alpha = options.alpha ?? 0.05;
+  if (!(Number.isFinite(gain) && gain > -1)) throw new Error(`gain must be above -1 (-100%), got ${gain}`);
+  if (!(alpha > 0 && alpha < 1)) throw new Error(`alpha must be between 0 and 1, got ${alpha}`);
   const rng = createRng(seed);
   let significant = 0;
   let cleared = 0;

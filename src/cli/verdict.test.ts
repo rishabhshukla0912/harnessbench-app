@@ -53,6 +53,16 @@ describe("harnessbench-verdict CLI", () => {
     assert.equal(v.comparisons[0].candidateBetter, 1);
   });
 
+  it("exits 2 on an alpha outside 0 to 1 instead of calling p = 0.50 significant", () => {
+    for (const alpha of ["2", "0", "-1"]) {
+      const { code, out, err } = run(["examples/sample-runs.json", "--alpha", alpha]);
+      assert.equal(code, 2, `--alpha ${alpha}`);
+      assert.equal(out, "");
+      assert.match(err, /alpha must be between 0 and 1/);
+    }
+    assert.equal(run(["examples/sample-runs.json", "--min-relative-gain", "-5"]).code, 2);
+  });
+
   it("prints harness names from a runs file, and keeps ids in JSON", () => {
     const md = run(["examples/sample-runs.json", "--format", "markdown"]);
     assert.equal(md.code, 0);

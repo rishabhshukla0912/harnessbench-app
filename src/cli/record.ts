@@ -9,13 +9,14 @@
  * never calls a model and has no endpoint proxy. The output is checked with the importer before
  * it is written, so a file this command writes always imports.
  *
- * Exit codes: 0 written; 2 bad arguments, spec or output.
+ * Exit codes: 0 written; 1 written, but some runs never reached their endpoint; 2 bad arguments,
+ * spec or output.
  */
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BROWSER_STORAGE_CHARS, parseRunsFile, storedChars } from "../lib/harness/ingest.ts";
 import { chatCompletion, DEFAULT_TIMEOUT_MS } from "../lib/record/chat.ts";
-import { parseRecordSpec, record, type CompleteFn, type RecordHarness } from "../lib/record/record.ts";
+import { endpointFailures, parseRecordSpec, record, type CompleteFn, type RecordHarness } from "../lib/record/record.ts";
 
 const USAGE = `Usage: harnessbench-record <spec.json> [options]
 
@@ -155,6 +156,15 @@ async function main(argv: string[]) {
   if (args.out) writeFileSync(args.out, body);
   else process.stdout.write(body);
   if (!args.quiet && args.out) process.stderr.write(`wrote ${args.out} (${runs.runs.length} runs)\n`);
+  const broken = endpointFailures(runs.runs);
+  for (const entry of broken) {
+    process.stderr.write(
+      `warning: ${entry.failed} of ${entry.total} runs on harness "${entry.harness}" never got an answer from its endpoint (first error: ${entry.firstError}). ` +
+        `Those runs count as failures in the verdict, so fix the endpoint and record again before comparing.\n`,
+    );
+  }
+  // exitCode, not exit(): a large file may still be flushing to stdout.
+  if (broken.length) process.exitCode = 1;
 }
 
 const invoked = process.argv[1] ? realpathSync(process.argv[1]) : "";
