@@ -2,6 +2,8 @@
 
 **Did your agent harness change actually help?**
 
+**Try it:** [harnessbench-app-demo.vercel.app](https://harnessbench-app-demo.vercel.app). It opens on a sample import; your own runs stay in your browser.
+
 You changed a retry policy, added a tool, or swapped the context strategy, then reran your eval: 5/10 became 8/10. HarnessBench tells you whether that is a real improvement or noise, what changed between the two configs, and why the worse side failed on each task that flipped, citing the trace event behind each cause.
 
 ![Overview: two harnesses, the tasks that differ, and the paired test](docs/overview.png)
