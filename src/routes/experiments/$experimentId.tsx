@@ -23,6 +23,7 @@ import {
 } from "@/lib/harness/metrics";
 import { formatP } from "@/lib/harness/stats";
 import { adapterMetrics } from "@/lib/harness/adapter-metrics";
+import { minOf } from "@/lib/harness/extent";
 import { useBench } from "@/lib/harness/store";
 import type { ExecutionRun, FailureCategory, ImportedHarness } from "@/lib/harness/types";
 
@@ -581,7 +582,7 @@ function rate(value: number | null): string {
 /** Optional: recovery rate, unbiased pass@k, tool-call accuracy, efficiency and hallucination rate, read from the imported traces. */
 function AdapterMetricsPanel({ runs, harnesses }: { runs: ExecutionRun[]; harnesses: { id: string; name: string }[] }) {
   const metrics = harnesses.map((harness) => ({ ...harness, m: adapterMetrics(runs, harness.id) }));
-  const k = Math.min(...metrics.map((item) => item.m.k));
+  const k = minOf(metrics.map((item) => item.m.k));
   const lines: { label: string; hint: string; read: (m: ReturnType<typeof adapterMetrics>) => string }[] = [
     { label: "pass@1", hint: "Unbiased, averaged over tasks.", read: (m) => rate(m.passAt1) },
     {

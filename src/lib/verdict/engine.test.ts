@@ -327,3 +327,28 @@ describe("verdict", () => {
     assert.throws(() => verdict({ results: results(four), resamples: 100 }));
   });
 });
+
+describe("verdict options", () => {
+  const input = (extra: object) => ({
+    results: [
+      { task: "t1", harness: "base", passed: false },
+      { task: "t1", harness: "cand", passed: true },
+      { task: "t2", harness: "base", passed: true },
+      { task: "t2", harness: "cand", passed: false },
+    ],
+    ...extra,
+  });
+
+  it("rejects an alpha outside 0 to 1", () => {
+    for (const alpha of [0, -0.1, 1, 2, Number.NaN]) {
+      assert.throws(() => verdict(input({ alpha })), /alpha must be between 0 and 1/, `alpha ${alpha}`);
+    }
+    assert.equal(verdict(input({ alpha: 0.1 })).alpha, 0.1);
+  });
+
+  it("rejects a relative-gain bar at or below -100%, which always clears", () => {
+    assert.throws(() => verdict(input({ bar: { minRelativeGain: -5 } })), /minRelativeGain must be above -1/);
+    assert.throws(() => verdict(input({ bar: { minRelativeGain: -1 } })), /minRelativeGain must be above -1/);
+    assert.ok(verdict(input({ bar: { minRelativeGain: -0.5 } })).comparisons[0].bar);
+  });
+});

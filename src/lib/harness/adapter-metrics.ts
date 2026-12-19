@@ -5,6 +5,7 @@
  * so they work on any imported runs file. keel's live-endpoint proxy is not ported.
  */
 import { meanPassAtK } from "../verdict/pass-at-k.ts";
+import { minOf } from "./extent.ts";
 import type { ExecutionRun, TraceEvent } from "./types.ts";
 
 /** Error kinds that mean a tool call or result failed. Budget and step limits are run-level stops, not tool errors. */
@@ -137,7 +138,7 @@ export function adapterMetrics(
     accurate += t.accurate;
   }
   const tasks = [...byTask.values()];
-  const samplesPerTask = tasks.length ? Math.min(...tasks.map((task) => task.n)) : 0;
+  const samplesPerTask = minOf(tasks.map((task) => task.n));
   const kk = Math.max(1, Math.min(k ?? samplesPerTask, samplesPerTask));
   return {
     versionId,

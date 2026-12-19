@@ -45,9 +45,9 @@ The input file is either a verdict input (below) or a full `harnessbench-runs` v
 | `--baseline <id>` | Harness to compare against. Default: the first harness. |
 | `--seed <n>` | Bootstrap seed, 0 to 4294967295. Default 20261205. |
 | `--resamples <n>` | Bootstrap resamples, at least 2000. Default 2000. |
-| `--alpha <x>` | Significance level. Default 0.05. |
+| `--alpha <x>` | Significance level, above 0 and below 1. Default 0.05. |
 | `--level <x>` | Interval level. Default 0.95. |
-| `--min-relative-gain <x>` | Add a bar: the relative-gain lower bound must be at least `x` (0.10 is +10%). |
+| `--min-relative-gain <x>` | Add a bar: the relative-gain lower bound must be at least `x` (0.10 is +10%). Must be above -1. |
 | `--allow-more-tokens` | With a bar, do not require tokens to be not higher. |
 | `--format json\|markdown` | Output format. Default json. |
 | `--all-pairs` | Compare every pair of harnesses, Holm-adjusted across all pairs. |
@@ -92,12 +92,12 @@ def harnessbench_verdict(results, checkout, **options):
 | `baseline` | no | Harness id to compare against. Default: first in `harnesses`, or first seen in `results`. |
 | `pairs` | no | `"baseline"` (default) or `"all"`: every pair of harnesses, Holm across all pairs. |
 | `harnesses` | no | Display order. Every harness in `results` must be listed. |
-| `alpha` | no | Default 0.05. |
+| `alpha` | no | Above 0 and below 1, default 0.05. |
 | `level` | no | Interval level, default 0.95. |
 | `resamples` | no | At least 2000, default 2000. |
 | `seed` | no | Unsigned 32-bit integer, default 20261205. |
 | `method` | no | `"expanded-percentile"` (default) or `"percentile"`. |
-| `bar` | no | `minRelativeGain` (number) and `tokensNotHigher` (boolean, default true). Mean tokens count only when every attempt reports tokens. |
+| `bar` | no | `minRelativeGain` (number above -1) and `tokensNotHigher` (boolean, default true). Mean tokens count only when every attempt reports tokens. |
 
 See `examples/verdict-input.json` for a complete file.
 
