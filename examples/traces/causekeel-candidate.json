@@ -1,0 +1,152 @@
+[
+  {
+    "schemaVersion": 1,
+    "title": "FY25 Revenue Lookup",
+    "query": "What was Q4 FY25 recurring revenue?",
+    "answer": "Q4 FY25 recurring revenue was $12.4M per the audited Q4 report.",
+    "expected": {
+      "kind": "contains",
+      "text": "$12.4M"
+    },
+    "configName": "rag-rerank-v2",
+    "model": "gpt-4o-mini",
+    "topK": 8,
+    "reranker": true,
+    "costUsd": 0.0049,
+    "startedAt": "2026-12-18T10:05:00Z",
+    "evaluations": [
+      {
+        "name": "groundedness",
+        "evaluator": "llm",
+        "passed": true,
+        "score": 0.96
+      }
+    ],
+    "spans": [
+      {
+        "id": "wf-1",
+        "parentId": null,
+        "type": "workflow",
+        "name": "rag-pipeline",
+        "startMs": 0,
+        "durationMs": 910,
+        "status": "ok"
+      },
+      {
+        "id": "ret-1",
+        "parentId": "wf-1",
+        "type": "retrieval",
+        "name": "vector-search",
+        "startMs": 10,
+        "durationMs": 190,
+        "status": "ok",
+        "chunks": [
+          {
+            "docId": "doc-q4-audited",
+            "title": "Q4 Audited Report",
+            "text": "Q4 FY25 recurring revenue was $12.4M.",
+            "inContext": true
+          }
+        ]
+      },
+      {
+        "id": "rr-1",
+        "parentId": "wf-1",
+        "type": "rerank",
+        "name": "cross-encoder",
+        "startMs": 205,
+        "durationMs": 85,
+        "status": "ok",
+        "topK": 4
+      },
+      {
+        "id": "llm-1",
+        "parentId": "wf-1",
+        "type": "llm",
+        "name": "answer-gen",
+        "model": "gpt-4o-mini",
+        "startMs": 295,
+        "durationMs": 600,
+        "status": "ok",
+        "tokensIn": 740,
+        "tokensOut": 88,
+        "costUsd": 0.0049
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "title": "Refund Policy Window",
+    "query": "How many days do enterprise customers have for a refund?",
+    "answer": "Enterprise customers have a 30-day refund window.",
+    "expected": {
+      "kind": "contains",
+      "text": "30-day"
+    },
+    "configName": "rag-rerank-v2",
+    "model": "gpt-4o-mini",
+    "topK": 8,
+    "reranker": true,
+    "costUsd": 0.0036,
+    "startedAt": "2026-12-18T10:06:00Z",
+    "evaluations": [
+      {
+        "name": "groundedness",
+        "evaluator": "llm",
+        "passed": true,
+        "score": 1
+      }
+    ],
+    "spans": [
+      {
+        "id": "wf-2",
+        "parentId": null,
+        "type": "workflow",
+        "name": "rag-pipeline",
+        "startMs": 0,
+        "durationMs": 690,
+        "status": "ok"
+      },
+      {
+        "id": "ret-2",
+        "parentId": "wf-2",
+        "type": "retrieval",
+        "name": "vector-search",
+        "startMs": 12,
+        "durationMs": 150,
+        "status": "ok",
+        "chunks": [
+          {
+            "docId": "doc-refund-policy",
+            "title": "Refund Policy",
+            "text": "30-day refund window for enterprise.",
+            "inContext": true
+          }
+        ]
+      },
+      {
+        "id": "rr-2",
+        "parentId": "wf-2",
+        "type": "rerank",
+        "name": "cross-encoder",
+        "startMs": 165,
+        "durationMs": 70,
+        "status": "ok",
+        "topK": 4
+      },
+      {
+        "id": "llm-2",
+        "parentId": "wf-2",
+        "type": "llm",
+        "name": "answer-gen",
+        "model": "gpt-4o-mini",
+        "startMs": 240,
+        "durationMs": 440,
+        "status": "ok",
+        "tokensIn": 560,
+        "tokensOut": 58,
+        "costUsd": 0.0036
+      }
+    ]
+  }
+]

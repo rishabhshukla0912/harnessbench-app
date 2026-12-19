@@ -1,0 +1,107 @@
+{
+  "data": [
+    {
+      "id": "lf-tr-1",
+      "name": "billing-dispute",
+      "timestamp": "2026-12-18T11:00:00.000Z",
+      "release": "prompt-v1",
+      "input": {
+        "query": "Refund invoice INV-402"
+      },
+      "output": {
+        "answer": "Unable to process refund."
+      },
+      "totalCost": 0.005,
+      "latency": 1.4,
+      "metadata": {
+        "taskId": "billing-dispute",
+        "model": "gpt-4o-mini"
+      },
+      "observations": [
+        {
+          "id": "obs-1",
+          "type": "SPAN",
+          "name": "tool:lookup_invoice",
+          "startTime": "2026-12-18T11:00:00.100Z",
+          "endTime": "2026-12-18T11:00:00.600Z",
+          "level": "ERROR",
+          "statusMessage": "Request timeout calling billing API",
+          "input": {
+            "invoiceId": "INV-402"
+          }
+        },
+        {
+          "id": "obs-2",
+          "type": "GENERATION",
+          "name": "final-response",
+          "model": "gpt-4o-mini",
+          "startTime": "2026-12-18T11:00:00.650Z",
+          "endTime": "2026-12-18T11:00:01.350Z",
+          "level": "DEFAULT",
+          "usage": {
+            "input": 420,
+            "output": 45,
+            "total": 465
+          }
+        }
+      ],
+      "scores": [
+        {
+          "name": "accuracy",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "lf-tr-2",
+      "name": "billing-dispute",
+      "timestamp": "2026-12-18T11:05:00.000Z",
+      "release": "prompt-v2",
+      "input": {
+        "query": "Refund invoice INV-402"
+      },
+      "output": {
+        "answer": "Refund for invoice INV-402 has been queued."
+      },
+      "totalCost": 0.0048,
+      "latency": 0.95,
+      "metadata": {
+        "taskId": "billing-dispute",
+        "model": "gpt-4o-mini"
+      },
+      "observations": [
+        {
+          "id": "obs-3",
+          "type": "SPAN",
+          "name": "tool:lookup_invoice",
+          "startTime": "2026-12-18T11:05:00.050Z",
+          "endTime": "2026-12-18T11:05:00.300Z",
+          "level": "DEFAULT",
+          "input": {
+            "invoiceId": "INV-402"
+          }
+        },
+        {
+          "id": "obs-4",
+          "type": "GENERATION",
+          "name": "final-response",
+          "model": "gpt-4o-mini",
+          "startTime": "2026-12-18T11:05:00.320Z",
+          "endTime": "2026-12-18T11:05:00.900Z",
+          "level": "DEFAULT",
+          "usage": {
+            "input": 410,
+            "output": 50,
+            "total": 460
+          }
+        }
+      ],
+      "scores": [
+        {
+          "name": "accuracy",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

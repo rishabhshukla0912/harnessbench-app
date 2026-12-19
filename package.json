@@ -22,7 +22,8 @@
     "report": "node --experimental-strip-types --no-warnings src/cli/report.ts",
     "build:verdict": "node --experimental-strip-types --no-warnings scripts/build-verdict.ts",
     "check:verdict-pack": "node --experimental-strip-types --no-warnings scripts/verdict-pack-check.ts",
-    "power": "node --experimental-strip-types --no-warnings src/cli/power.ts"
+    "power": "node --experimental-strip-types --no-warnings src/cli/power.ts",
+    "import:traces": "node --experimental-strip-types --no-warnings src/cli/import-traces.ts"
   },
   "overrides": {
     "nf3": "0.3.17"
