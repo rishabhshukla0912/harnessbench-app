@@ -1,0 +1,255 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "support-agent"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "agent-v1"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "agent.tracer"
+          },
+          "spans": [
+            {
+              "traceId": "trace-otel-1",
+              "spanId": "span-root-1",
+              "name": "order-status",
+              "startTimeUnixNano": "1766055600000000000",
+              "endTimeUnixNano": "1766055601200000000",
+              "status": {
+                "code": 1
+              },
+              "attributes": [
+                {
+                  "key": "harnessbench.task.id",
+                  "value": {
+                    "stringValue": "order-status"
+                  }
+                },
+                {
+                  "key": "eval.passed",
+                  "value": {
+                    "boolValue": false
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "trace-otel-1",
+              "spanId": "span-tool-1",
+              "parentSpanId": "span-root-1",
+              "name": "get_order",
+              "startTimeUnixNano": "1766055600100000000",
+              "endTimeUnixNano": "1766055600500000000",
+              "status": {
+                "code": 2,
+                "message": "503 service unavailable"
+              },
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "get_order"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "trace-otel-1",
+              "spanId": "span-llm-1",
+              "parentSpanId": "span-root-1",
+              "name": "chat",
+              "startTimeUnixNano": "1766055600550000000",
+              "endTimeUnixNano": "1766055601150000000",
+              "status": {
+                "code": 1
+              },
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "gpt-4o-mini"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "310"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "42"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cost",
+                  "value": {
+                    "doubleValue": 0.0021
+                  }
+                },
+                {
+                  "key": "gen_ai.completion",
+                  "value": {
+                    "stringValue": "Order service is down."
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "support-agent"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "agent-v2"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "agent.tracer"
+          },
+          "spans": [
+            {
+              "traceId": "trace-otel-2",
+              "spanId": "span-root-2",
+              "name": "order-status",
+              "startTimeUnixNano": "1766055700000000000",
+              "endTimeUnixNano": "1766055700900000000",
+              "status": {
+                "code": 1
+              },
+              "attributes": [
+                {
+                  "key": "harnessbench.task.id",
+                  "value": {
+                    "stringValue": "order-status"
+                  }
+                },
+                {
+                  "key": "eval.passed",
+                  "value": {
+                    "boolValue": true
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "trace-otel-2",
+              "spanId": "span-tool-2",
+              "parentSpanId": "span-root-2",
+              "name": "get_order",
+              "startTimeUnixNano": "1766055700080000000",
+              "endTimeUnixNano": "1766055700320000000",
+              "status": {
+                "code": 1
+              },
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "get_order"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "trace-otel-2",
+              "spanId": "span-llm-2",
+              "parentSpanId": "span-root-2",
+              "name": "chat",
+              "startTimeUnixNano": "1766055700350000000",
+              "endTimeUnixNano": "1766055700850000000",
+              "status": {
+                "code": 1
+              },
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "gpt-4o-mini"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "295"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "38"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cost",
+                  "value": {
+                    "doubleValue": 0.0019
+                  }
+                },
+                {
+                  "key": "gen_ai.completion",
+                  "value": {
+                    "stringValue": "Order #8841 shipped via FedEx."
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

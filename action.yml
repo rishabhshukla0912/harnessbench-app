@@ -1,0 +1,99 @@
+name: HarnessBench Verdict Gate
+description: Run harnessbench-verdict on a runs or verdict-input JSON file, write a step summary, and fail CI on statistically significant regressions.
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  runs-file:
+    description: Path to a harnessbench-runs v1 or harnessbench-verdict-input JSON file.
+    required: true
+  baseline:
+    description: Baseline harness id to compare against (defaults to the first harness in the file).
+    required: false
+    default: ""
+  fail-on-regression:
+    description: Exit non-zero when a candidate is significantly worse than the baseline.
+    required: false
+    default: "true"
+  alpha:
+    description: Significance level for paired tests (default 0.05).
+    required: false
+    default: ""
+  level:
+    description: Confidence interval level (default 0.95).
+    required: false
+    default: ""
+  seed:
+    description: Bootstrap RNG seed (default 20261205).
+    required: false
+    default: ""
+  resamples:
+    description: Number of bootstrap resamples, minimum 2000 (default 2000).
+    required: false
+    default: ""
+  min-relative-gain:
+    description: Optional relative-gain lower bound bar (for example, 0.10 for +10%).
+    required: false
+    default: ""
+  allow-more-tokens:
+    description: With min-relative-gain, do not require token usage to stay at or below baseline.
+    required: false
+    default: "false"
+  all-pairs:
+    description: Compare every pair of harnesses with Holm adjustment across all pairs.
+    required: false
+    default: "false"
+  write-summary:
+    description: Append a Markdown verdict summary to GITHUB_STEP_SUMMARY.
+    required: false
+    default: "true"
+  node-version:
+    description: Node.js version to run the verdict CLI (must be >=22.12).
+    required: false
+    default: "22"
+
+outputs:
+  verdict:
+    description: Gate outcome (pass, regression, or error).
+    value: ${{ steps.verdict.outputs.verdict }}
+  regression_detected:
+    description: Whether a statistically significant regression against the baseline was detected (true or false).
+    value: ${{ steps.verdict.outputs.regression_detected }}
+  exit_code:
+    description: Exit code returned by harnessbench-verdict (0 pass, 1 regression, 2 invalid input).
+    value: ${{ steps.verdict.outputs.exit_code }}
+  verdict_json:
+    description: Raw JSON output from harnessbench-verdict.
+    value: ${{ steps.verdict.outputs.verdict_json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Install HarnessBench runtime dependencies
+      if: hashFiles(format('{0}/node_modules/zod/package.json', github.action_path)) == ''
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --omit=dev --ignore-scripts
+
+    - name: Run HarnessBench Verdict Gate
+      id: verdict
+      shell: bash
+      env:
+        INPUT_RUNS_FILE: ${{ inputs.runs-file }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        INPUT_ALPHA: ${{ inputs.alpha }}
+        INPUT_LEVEL: ${{ inputs.level }}
+        INPUT_SEED: ${{ inputs.seed }}
+        INPUT_RESAMPLES: ${{ inputs.resamples }}
+        INPUT_MIN_RELATIVE_GAIN: ${{ inputs.min-relative-gain }}
+        INPUT_ALLOW_MORE_TOKENS: ${{ inputs.allow-more-tokens }}
+        INPUT_ALL_PAIRS: ${{ inputs.all-pairs }}
+        INPUT_WRITE_SUMMARY: ${{ inputs.write-summary }}
+      run: node --experimental-strip-types --no-warnings "${{ github.action_path }}/scripts/verdict-action.ts"

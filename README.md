@@ -156,6 +156,24 @@ Each sample epoch becomes one run. A run passes when the scorer you name (`--sco
 
 It reads `.json` and `.eval` logs (`.eval` needs Node 22.15 or later, for zstd). The app's **Import JSON** also takes two or more Inspect logs in `.json` form (`inspect log convert --to json`). `examples/inspect/` holds two real logs made with Inspect's mock model.
 
+### From CauseKeel, Langfuse, and OpenTelemetry traces
+
+Convert production or staging traces from CauseKeel v1 (`docs/trace-schema.v1.json`), Langfuse JSON exports, or OpenTelemetry OTLP/JSON span exports into a validated `harnessbench-runs` v1 file:
+
+```bash
+# Paired CauseKeel baseline and candidate exports
+npm run import:traces -- --format causekeel \
+  --baseline examples/traces/causekeel-baseline.json \
+  --candidate examples/traces/causekeel-candidate.json \
+  --out runs.json
+
+# Combined Langfuse or OpenTelemetry OTLP/JSON export (auto-detected)
+npm run import:traces -- examples/traces/langfuse-export.json --out langfuse-runs.json
+npm run import:traces -- examples/traces/otel-export.json --out otel-runs.json
+```
+
+Each generated file is validated against `schema/runs.schema.json` and the importer cross-checks before writing. Programmatic helpers (`importTraces`, `importCauseKeelTraces`, `importLangfuseTraces`, `importOtelTraces`, single-arm importers, `buildRunsFile`, and `validateRunsFile`) are exported from `src/lib/harness/trace-importers/index.ts`.
+
 ### JSON Schema
 
 [`schema/runs.schema.json`](schema/runs.schema.json) describes the runs file, for editors and for recorders written in other languages. It is generated from the importer's own schema (`npm run schema`), and a test fails if the two drift. It checks shape only: the importer also checks that ids resolve and that every task has the same number of runs on every harness.
@@ -180,6 +198,29 @@ npm run report -- runs.json --baseline candidate --tasks all --flips 50
 `--tasks` picks the task table rows: `flipped` (default, tasks where the harnesses differ), `all`, or `none`. `--flips` caps the flipped tasks listed per comparison (default 20). Like `verdict`, it reads runs files of any size.
 
 [docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. `npm run build:verdict` builds the engine and this CLI as a zero-dependency package in `packages/verdict` (it reads verdict inputs only; grading a runs file needs a checkout), and `npm run check:verdict-pack` installs the packed tarball into a fresh project and runs it. Nothing is published to npm yet: see [packages/verdict/RELEASING.md](packages/verdict/RELEASING.md).
+
+### GitHub Action regression gate
+
+Use the composite action at `action.yml` to run `harnessbench-verdict --fail-on-regression` in CI, write a Markdown summary to `$GITHUB_STEP_SUMMARY`, and expose `verdict`, `regression_detected`, and `exit_code` outputs:
+
+```yaml
+name: Eval Regression Gate
+on: [pull_request]
+
+jobs:
+  verdict:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: gate
+        uses: rishabhshukla0912/harnessbench-app@main
+        with:
+          runs-file: examples/sample-runs.json
+          fail-on-regression: "true"
+          alpha: "0.05"
+          write-summary: "true"
+      - run: echo "verdict=${{ steps.gate.outputs.verdict }} regression=${{ steps.gate.outputs.regression_detected }}"
+```
 
 ## Simulated demos
 
