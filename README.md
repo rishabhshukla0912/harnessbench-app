@@ -140,7 +140,7 @@ node --experimental-strip-types src/cli/verdict.ts runs.json --format markdown
 - Any `/chat/completions` server works, including local ones (Ollama, vLLM, llama.cpp, LM Studio). It runs on your machine. The web app has no endpoint proxy.
 - Each task has a `prompt`, the text the final answer must contain (`expect`), and scripted `tools`: each returns the `result` you give it, so a run measures the model, not a live service. `failFirst` makes a tool's first call in each run fail, so recovery can be measured. A call to an unlisted tool is recorded as `unknown_tool`, and missing arguments as `invalid_args`.
 - A task passes when every required tool was called successfully and the answer contains `expect`. On a `grounding` task, a failed run is marked `outcome.hallucinated` (keel's rule).
-- Keys come from each harness's `apiKeyEnv`, else `HARNESSBENCH_API_KEY`, else `OPENAI_API_KEY`, and are never written to the file. The harness config in the file records the endpoint's origin, model, temperature, round limit and system prompt.
+- Keys come from each harness's `apiKeyEnv`, else `HARNESSBENCH_API_KEY`, else `OPENAI_API_KEY`, and are never written to the file. `OPENAI_API_KEY` is only sent to `https://api.openai.com`; for any other server, name its variable in `apiKeyEnv`. A key is never sent over plain `http` except to localhost: `record` stops with an error instead. The harness config in the file records the endpoint's origin, model, temperature, round limit and system prompt.
 - An endpoint error or a run that never answers is recorded as an `unavailable` or `step_limit` error and fails, so every task keeps the same number of runs. When any run never got an answer from its endpoint, `record` still writes the file but prints a warning per harness and exits with code 1, and the report diagnoses those runs as an environment failure rather than a missing tool call.
 - keel task files work too: `title` for `name`, and a single `tool` for `tools`.
 
@@ -244,7 +244,7 @@ The simulator also powers the **Harnesses**, **Suites**, and **Failure lab** pag
 | Run | One attempt: the trace, the grader's checks, and the events the diagnosis cited. |
 | Harnesses, Suites, Failure lab | The simulator. |
 
-**Export JSON** keeps runs and traces. **Export report** writes a Markdown summary with the paired test. Everything lives in browser storage until you export it.
+**Export JSON** keeps runs and traces. **Export report** writes a Markdown summary with the paired test. Everything lives in browser storage until you export it. Importing an export checks it again rather than trusting it: simulated experiments are rerun by the simulator, and imported runs must match their tasks and harnesses and are passed or failed by their own checklist. Anything that does not check out is left out, and the import says how many.
 
 ## Limits
 

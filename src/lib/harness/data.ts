@@ -599,3 +599,15 @@ export function defaultSpec(adapter: HarnessConfig["adapter"]): HarnessSpec {
   if (!baseline) throw new Error("Missing baseline");
   return structuredClone(baseline.versions[0].spec);
 }
+
+/** Fills in the runtime a version needs, and rehashes versions saved before the runtime existed. */
+export function normalizeConfig(config: HarnessConfig): HarnessConfig {
+  return {
+    ...config,
+    versions: config.versions.map((version) => {
+      const hadProgram = Boolean(version.spec.runtime?.program);
+      const spec = withRuntime(version.spec, config.adapter);
+      return { ...version, spec, hash: hadProgram ? version.hash : configHash(spec) };
+    }),
+  };
+}
