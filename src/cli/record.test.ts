@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { apiKeyFor } from "./record.ts";
+import { apiKeyFor, isLoopback, keyProblem } from "./record.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = fileURLToPath(new URL("./record.ts", import.meta.url));
@@ -120,11 +120,41 @@ describe("harnessbench-record CLI", () => {
     assert.match(unknown.err, /no task with id "nope"/);
   });
 
-  it("reads the key from apiKeyEnv, else HARNESSBENCH_API_KEY, else OPENAI_API_KEY", () => {
-    const h = { id: "h", endpoint: "http://x", model: "m", temperature: 0, maxRounds: 6 };
+  it("reads the key from apiKeyEnv, else HARNESSBENCH_API_KEY, else OPENAI_API_KEY for OpenAI only", () => {
+    const h = { id: "h", endpoint: "http://localhost:11434/v1", model: "m", temperature: 0, maxRounds: 6 };
+    const openai = { ...h, endpoint: "https://api.openai.com/v1" };
     assert.equal(apiKeyFor({ ...h, apiKeyEnv: "MINE" }, { MINE: "a", OPENAI_API_KEY: "b" }), "a");
     assert.equal(apiKeyFor({ ...h, apiKeyEnv: "MINE" }, { OPENAI_API_KEY: "b" }), undefined);
     assert.equal(apiKeyFor(h, { HARNESSBENCH_API_KEY: "c", OPENAI_API_KEY: "b" }), "c");
-    assert.equal(apiKeyFor(h, { OPENAI_API_KEY: "b" }), "b");
+    assert.equal(apiKeyFor(openai, { OPENAI_API_KEY: "b" }), "b");
+    // The OpenAI key never goes to another server, local or not.
+    assert.equal(apiKeyFor(h, { OPENAI_API_KEY: "b" }), undefined);
+    assert.equal(apiKeyFor({ ...h, endpoint: "https://llm.example.com/v1" }, { OPENAI_API_KEY: "b" }), undefined);
+    assert.equal(apiKeyFor({ ...h, endpoint: "http://api.openai.com/v1" }, { OPENAI_API_KEY: "b" }), undefined);
+    assert.equal(apiKeyFor({ ...h, endpoint: "https://api.openai.com.evil.test/v1" }, { OPENAI_API_KEY: "b" }), undefined);
+  });
+
+  it("sends a key over plain http only to this machine", () => {
+    const h = { id: "h", endpoint: "http://10.0.0.5:8000/v1", model: "m", temperature: 0, maxRounds: 6 };
+    assert.match(keyProblem(h, { HARNESSBENCH_API_KEY: "c" }) ?? "", /plain http to 10\.0\.0\.5:8000/);
+    assert.equal(keyProblem(h, {}), null);
+    assert.equal(keyProblem({ ...h, endpoint: "https://10.0.0.5:8000/v1" }, { HARNESSBENCH_API_KEY: "c" }), null);
+    for (const host of ["localhost", "127.0.0.1", "127.1.2.3", "[::1]", "box.localhost"]) {
+      assert.equal(keyProblem({ ...h, endpoint: `http://${host}:8000/v1` }, { HARNESSBENCH_API_KEY: "c" }), null, host);
+    }
+    assert.equal(isLoopback("127.0.0.1.example.com"), false);
+    assert.equal(isLoopback("localhost.example.com"), false);
+  });
+
+  it("exits 2 before any request when a key would go over plain http to another host", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "hb-record-"));
+    const specFile = join(dir, "spec.json");
+    const spec = JSON.parse(readFileSync(join(root, "examples/record-spec.json"), "utf8"));
+    spec.harnesses[0].endpoint = "http://192.0.2.10:8000/v1";
+    writeFileSync(specFile, JSON.stringify(spec));
+    const result = await run([specFile, "--trials", "1"], { HARNESSBENCH_API_KEY: "secret" });
+    assert.equal(result.code, 2);
+    assert.match(result.err, /would send an API key over plain http to 192\.0\.2\.10:8000/);
+    assert.equal(result.err.includes("secret"), false);
   });
 });

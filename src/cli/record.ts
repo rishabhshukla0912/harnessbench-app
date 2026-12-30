@@ -32,7 +32,8 @@ Options:
   -h, --help              show this help
 
 API keys come from the environment: each harness's "apiKeyEnv", else HARNESSBENCH_API_KEY,
-else OPENAI_API_KEY. Local servers usually need none. Keys are never written to the file.
+else OPENAI_API_KEY for https://api.openai.com only. A key goes only over https or to localhost.
+Local servers usually need none. Keys are never written to the file.
 See examples/record-spec.json for the spec format.
 `;
 
@@ -100,9 +101,48 @@ export function parseArgs(argv: string[]): RecordArgs {
   return args;
 }
 
+/** The endpoint's URL, or null when it does not parse (the request then fails with its own message). */
+function endpointUrl(endpoint: string): URL | null {
+  try {
+    return new URL(endpoint);
+  } catch {
+    return null;
+  }
+}
+
+/** localhost, 127.x.x.x, ::1 and *.localhost: traffic that never leaves the machine. */
+export function isLoopback(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return host === "localhost" || host.endsWith(".localhost") || host === "::1" || /^127(\.\d{1,3}){3}$/.test(host);
+}
+
+/** OPENAI_API_KEY is an OpenAI key: it only goes to OpenAI's own API. */
+export function isOpenAiHost(endpoint: string): boolean {
+  const url = endpointUrl(endpoint);
+  return url?.protocol === "https:" && url.hostname.toLowerCase() === "api.openai.com";
+}
+
+/**
+ * The key a harness sends: its own "apiKeyEnv", else HARNESSBENCH_API_KEY, else OPENAI_API_KEY,
+ * but OPENAI_API_KEY only when the endpoint is https://api.openai.com. A spec that points at
+ * another server never receives your OpenAI key by accident.
+ */
 export function apiKeyFor(harness: RecordHarness, env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (harness.apiKeyEnv) return env[harness.apiKeyEnv] || undefined;
-  return env.HARNESSBENCH_API_KEY || env.OPENAI_API_KEY || undefined;
+  if (env.HARNESSBENCH_API_KEY) return env.HARNESSBENCH_API_KEY;
+  if (env.OPENAI_API_KEY && isOpenAiHost(harness.endpoint)) return env.OPENAI_API_KEY;
+  return undefined;
+}
+
+/**
+ * Why a harness's key must not be sent, or null when it may: a key over plain http can be read on
+ * the way, so it only goes over https or to a server on this machine.
+ */
+export function keyProblem(harness: RecordHarness, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!apiKeyFor(harness, env)) return null;
+  const url = endpointUrl(harness.endpoint);
+  if (!url || url.protocol !== "http:" || isLoopback(url.hostname)) return null;
+  return `harness "${harness.id}" would send an API key over plain http to ${url.host}. Use an https endpoint, or a server on localhost.`;
 }
 
 async function main(argv: string[]) {
@@ -122,8 +162,14 @@ async function main(argv: string[]) {
     spec.tasks = spec.tasks.filter((task) => args.tasks.includes(task.id));
   }
   for (const harness of spec.harnesses) {
+    const problem = keyProblem(harness);
+    if (problem) fail(problem);
     if (harness.apiKeyEnv && !process.env[harness.apiKeyEnv]) {
       process.stderr.write(`note: ${harness.apiKeyEnv} is not set; calling ${harness.id} without a key\n`);
+    } else if (!apiKeyFor(harness) && process.env.OPENAI_API_KEY) {
+      process.stderr.write(
+        `note: OPENAI_API_KEY only goes to https://api.openai.com; calling ${harness.id} without a key. Set "apiKeyEnv" on it to send one.\n`,
+      );
     }
   }
   const complete =

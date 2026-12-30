@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { defaultSpec, SEED_CONFIGS, taskById, withRuntime } from "./data";
+import { defaultSpec, normalizeConfig, SEED_CONFIGS, taskById, withRuntime } from "./data";
 import { readBundle } from "./export";
 import { executeRun } from "./engine";
 import { configHash } from "./hash";
@@ -50,17 +50,6 @@ const seedState = () => ({
 function sampleExperiment(): Experiment[] {
   const parsed = parseRunsFile(SAMPLE_RUNS, SAMPLE_RUNS.createdAt);
   return "error" in parsed ? [] : [parsed.experiment];
-}
-
-function normalizeConfig(config: HarnessConfig): HarnessConfig {
-  return {
-    ...config,
-    versions: config.versions.map((version) => {
-      const hadProgram = Boolean(version.spec.runtime?.program);
-      const spec = withRuntime(version.spec, config.adapter);
-      return { ...version, spec, hash: hadProgram ? version.hash : configHash(spec) };
-    }),
-  };
 }
 
 export const useBench = create<State>()(
@@ -197,7 +186,7 @@ export const useBench = create<State>()(
         set({ customTasks: get().customTasks.filter((task) => task.id !== id) });
       },
       importBundle: (raw) => {
-        const parsed = readBundle(raw);
+        const parsed = readBundle(raw, { configs: get().configs, customTasks: get().customTasks });
         if ("error" in parsed) return parsed.error;
         const merge = <T extends { id: string }>(current: T[], incoming: T[]): T[] => {
           const incomingIds = new Set(incoming.map((item) => item.id));
