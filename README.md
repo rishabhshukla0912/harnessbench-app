@@ -199,7 +199,7 @@ npm run report -- runs.json --baseline candidate --tasks all --flips 50
 
 `--tasks` picks the task table rows: `flipped` (default, tasks where the harnesses differ), `all`, or `none`. `--flips` caps the flipped tasks listed per comparison (default 20). Like `verdict`, it reads runs files of any size.
 
-[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. `npm run build:verdict` builds the engine and this CLI as a zero-dependency package in `packages/verdict` (it reads verdict inputs only; grading a runs file needs a checkout), and `npm run check:verdict-pack` installs the packed tarball into a fresh project and runs it. Nothing is published to npm yet: see [packages/verdict/RELEASING.md](packages/verdict/RELEASING.md).
+[docs/verdict-engine.md](docs/verdict-engine.md) has the input and output formats, the options, the TypeScript API, and how the statistics are checked against SciPy and by simulation. `npm run build:verdict` builds the engine and this CLI as a zero-dependency package in `packages/verdict` (it reads verdict inputs only; grading a runs file needs a checkout), and `npm run check:verdict-pack` installs the packed tarball into a fresh project and runs it. The package is on npm as [`harnessbench-verdict`](https://www.npmjs.com/package/harnessbench-verdict): `npx harnessbench-verdict results.json --format markdown`. Releases follow [packages/verdict/RELEASING.md](packages/verdict/RELEASING.md).
 
 ### GitHub Action regression gate
 

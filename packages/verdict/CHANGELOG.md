@@ -2,7 +2,7 @@
 
 The package version equals the engine version (`ENGINE_VERSION`). It changes whenever an output number can change for the same input and seed.
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-30)
 
 First npm release.
 
