@@ -107,11 +107,15 @@ export function main(argv: string[]): PowerResult[] {
   }
   if (!tasks || !samples || gain === null) fail(`--tasks, --samples and --gain are required\n\n${USAGE}`);
   const results: PowerResult[] = [];
-  for (const t of tasks)
-    for (const s of samples)
-      results.push(
-        simulatePower({ tasks: t, samples: s, gain, baseRate, draws, seed, alpha, ...(bar !== null ? { bar: { minRelativeGain: bar, tokensNotHigher: false } } : {}) }),
-      );
+  try {
+    for (const t of tasks)
+      for (const s of samples)
+        results.push(
+          simulatePower({ tasks: t, samples: s, gain, baseRate, draws, seed, alpha, ...(bar !== null ? { bar: { minRelativeGain: bar, tokensNotHigher: false } } : {}) }),
+        );
+  } catch (error) {
+    fail((error as Error).message);
+  }
   if (format === "json") process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
   else {
     const pct = (x: number | null) => (x === null ? "" : `${(x * 100).toFixed(1)}%`);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { GRADER_VERSION } from "./catalog.ts";
 import { gradeChecks, type Observed } from "./grader.ts";
+import { maxOf } from "./extent.ts";
 import { stableHash } from "./hash.ts";
 import type {
   ExecutionRun,
@@ -200,7 +201,7 @@ export function parseRunsFile(
     suiteId: "imported",
     versionIds: harnesses.map((harness) => harness.versionId),
     seed: 0,
-    repeats: Math.max(...trials) + 1,
+    repeats: maxOf(trials) + 1,
     injection: "none",
     status: "complete",
     createdAt: file.createdAt ?? now,
@@ -284,7 +285,7 @@ function crossCheck(file: ParsedFile): string | null {
     const key = `${run.task}\u0000${run.harness}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  const expected = Math.max(...counts.values());
+  const expected = maxOf(counts.values());
   for (const task of file.tasks) {
     for (const harness of file.harnesses) {
       const count = counts.get(`${task.id}\u0000${harness.id}`) ?? 0;
@@ -533,10 +534,30 @@ function fromKind(steps: Step[], kind: ErrorKind, tool?: string): FailureDiagnos
   };
 }
 
+/** An unrecovered timeout or failure that no tool owns: the run itself broke before it reached `tool`. */
+function runError(steps: Step[], tool: string): FailureDiagnosis | null {
+  for (const kind of ["timeout", "unavailable"] as const) {
+    const found = steps.filter((step) => step.tool === undefined && step.source.errorKind === kind);
+    if (found.length) {
+      return {
+        category: "sandbox_environment",
+        summary:
+          kind === "timeout"
+            ? `The run timed out before it called ${tool}.`
+            : `The run stopped on an error before it called ${tool}.`,
+        evidenceIds: found.map((step) => step.id),
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * Rules, most specific first. Each one cites the events it matched.
  * 1. The run was cut off: budget or step limit.
  * 2. A cause tied to a failed check: the tool it needed, the tests it needed, the command it needed.
+ *    A required tool that was never called is blamed on the agent only when no run-level error or
+ *    unregistered tool call explains it.
  * 3. Identical calls repeating.
  * 4. Any error that never recovered.
  * A check that failed only because the file did not report its outcome gets no cause.
@@ -563,6 +584,10 @@ function diagnoseTrace(steps: Step[], failed: GraderCheck[], observed: Observed)
         if (hit) return hit;
       }
       const touched = steps.some((step) => step.tool === check.tool);
+      // Before blaming the agent for skipping the tool, look for what stopped it: an error that
+      // belongs to no tool (the endpoint or sandbox failed) or a call to a tool the harness lacks.
+      const blocker = touched ? null : (runError(steps, check.tool) ?? fromKind(steps, "unknown_tool"));
+      if (blocker) return blocker;
       if (!touched && end) {
         return {
           category: "tool_selection",

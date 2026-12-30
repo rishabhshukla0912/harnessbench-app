@@ -139,7 +139,7 @@ node --experimental-strip-types src/cli/verdict.ts runs.json --format markdown
 - Each task has a `prompt`, the text the final answer must contain (`expect`), and scripted `tools`: each returns the `result` you give it, so a run measures the model, not a live service. `failFirst` makes a tool's first call in each run fail, so recovery can be measured. A call to an unlisted tool is recorded as `unknown_tool`, and missing arguments as `invalid_args`.
 - A task passes when every required tool was called successfully and the answer contains `expect`. On a `grounding` task, a failed run is marked `outcome.hallucinated` (keel's rule).
 - Keys come from each harness's `apiKeyEnv`, else `HARNESSBENCH_API_KEY`, else `OPENAI_API_KEY`, and are never written to the file. The harness config in the file records the endpoint's origin, model, temperature, round limit and system prompt.
-- An endpoint error or a run that never answers is recorded as an `unavailable` or `step_limit` error and fails, so every task keeps the same number of runs.
+- An endpoint error or a run that never answers is recorded as an `unavailable` or `step_limit` error and fails, so every task keeps the same number of runs. When any run never got an answer from its endpoint, `record` still writes the file but prints a warning per harness and exits with code 1, and the report diagnoses those runs as an environment failure rather than a missing tool call.
 - keel task files work too: `title` for `name`, and a single `tool` for `tools`.
 
 This is keel's `run` command, ported. Its ten built-in tasks are not: three of them are in `examples/record-spec.json`.

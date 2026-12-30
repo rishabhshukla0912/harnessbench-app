@@ -2,7 +2,7 @@ import { GRADER_VERSION } from "./catalog.ts";
 import { parseRunsFile, RUNS_KIND } from "./ingest.ts";
 import type { BenchTask, Experiment, HarnessConfig, LabRun } from "./types.ts";
 import { adapterMetrics } from "./adapter-metrics.ts";
-import { baselineComparisons, evidenceSentence, type ColumnSummary } from "./metrics.ts";
+import { baselineComparisons, evidenceSentence, seconds, type ColumnSummary } from "./metrics.ts";
 import { formatP } from "./stats.ts";
 
 export type WorkspaceBundle = {
@@ -104,13 +104,19 @@ export function experimentReport(input: {
     ),
   ];
   const taskHead = ["Task", ...input.columns.map((column) => cell(column.name))].join(" | ");
+  // One pass over the runs, not one per task and column: a big file has 10,000 tasks.
+  const tally = new Map<string, { passed: number; total: number }>();
+  for (const run of input.experiment.runs) {
+    const key = `${run.taskId}\u0000${run.harnessVersionId}`;
+    const entry = tally.get(key) ?? { passed: 0, total: 0 };
+    entry.total += 1;
+    if (run.evaluation.passed) entry.passed += 1;
+    tally.set(key, entry);
+  }
   const taskRows = input.tasks.map((task) => {
     const cells = input.columns.map((column) => {
-      const runs = input.experiment.runs.filter(
-        (run) => run.taskId === task.id && run.harnessVersionId === column.versionId,
-      );
-      const passed = runs.filter((run) => run.evaluation.passed).length;
-      return runs.length ? `${passed}/${runs.length}` : "—";
+      const entry = tally.get(`${task.id}\u0000${column.versionId}`);
+      return entry ? `${entry.passed}/${entry.total}` : "—";
     });
     return [cell(task.name), ...cells].join(" | ");
   });
@@ -192,10 +198,6 @@ function rangeSeconds(point: number, low: number, high: number): string {
   const mid = seconds(point);
   if (seconds(low) === seconds(high)) return mid;
   return `${mid}, range ${seconds(low)}–${seconds(high)}`;
-}
-
-function seconds(ms: number): string {
-  return `${(ms / 1000).toFixed(1)}s`;
 }
 
 function cell(value: string): string {

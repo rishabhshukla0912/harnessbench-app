@@ -246,6 +246,26 @@ export async function recordRun(
   };
 }
 
+/**
+ * Runs that broke before the model answered (endpoint down, HTTP error, bad JSON, timeout), per
+ * harness. These fail like any other run, so the recorder has to say so out loud: otherwise an
+ * outage reads as the model doing worse.
+ */
+export function endpointFailures(runs: Run[]): { harness: string; failed: number; total: number; firstError: string }[] {
+  const byHarness = new Map<string, { failed: number; total: number; firstError: string }>();
+  for (const run of runs) {
+    const entry = byHarness.get(run.harness) ?? { failed: 0, total: 0, firstError: "" };
+    entry.total += 1;
+    const error = run.events.find((event) => event.type === "error" && event.errorKind === "unavailable");
+    if (error) {
+      entry.failed += 1;
+      if (!entry.firstError) entry.firstError = error.error ?? "unknown error";
+    }
+    byHarness.set(run.harness, entry);
+  }
+  return [...byHarness].filter(([, entry]) => entry.failed > 0).map(([harness, entry]) => ({ harness, ...entry }));
+}
+
 /** The checks HarnessBench grades: every required tool called successfully, and the expected text in the answer. */
 export function taskChecks(task: RecordTask): RunsFile["tasks"][number]["checks"] {
   return [

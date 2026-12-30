@@ -7,6 +7,7 @@ import { adapterMetrics, type AdapterMetrics } from "./adapter-metrics.ts";
 import { FAILURE_META } from "./catalog.ts";
 import { configDiff, describeChanges, type DiffRow } from "./diff.ts";
 import { experimentReport } from "./export.ts";
+import { minOf } from "./extent.ts";
 import {
   baselineComparisons,
   experimentInsight,
@@ -202,7 +203,7 @@ const row = (cells: string[]) => `| ${cells.map(cell).join(" | ")} |`;
 const rule = (n: number) => `| ${Array.from({ length: n }, () => "---").join(" | ")} |`;
 
 function adapterMarkdown(metrics: (AdapterMetrics & { harness: string })[]): string {
-  const k = Math.min(...metrics.map((m) => m.k));
+  const k = minOf(metrics.map((m) => m.k));
   const lines: [string, (m: AdapterMetrics) => string][] = [
     ["pass@1", (m) => pct(m.passAt1)],
     [

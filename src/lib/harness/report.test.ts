@@ -89,3 +89,40 @@ describe("fullReport with values the file does not report", () => {
     assert.match(markdown, /\| Median latency \| not reported \| not reported \|/);
   });
 });
+
+describe("fullReport with repeats whose pass rate never moves", () => {
+  // A always passes, B never does, on both repeats. Only latency changes between repeats.
+  const runs = (["a", "b"] as const).flatMap((harness) =>
+    [0, 1].map((trial) => ({
+      task: "t",
+      harness,
+      trial,
+      durationMs: harness === "a" ? 4 + trial * 3 : 900 + trial * 50,
+      events: [{ type: "claim" as const }],
+      outcome: { testsPassed: harness === "a" },
+    })),
+  );
+  const parsed = parseRunsFile({
+    kind: "harnessbench-runs",
+    version: 1,
+    name: "Steady",
+    tasks: [{ id: "t", name: "Task", checks: [{ type: "tests_passed" }] }],
+    harnesses: [
+      { id: "a", name: "A" },
+      { id: "b", name: "B" },
+    ],
+    runs,
+  });
+  if ("error" in parsed) assert.fail(parsed.error);
+  const markdown = fullReport(parsed.experiment).markdown;
+
+  it("says each harness was steady across repeats, without implying the harnesses tie", () => {
+    assert.doesNotMatch(markdown, /Pass or fail held still/);
+    assert.match(markdown, /Each harness's pass rate was the same on every repeat; only latency varied between repeats\./);
+  });
+
+  it("formats sub-second latency the same way in the table and the reading", () => {
+    assert.doesNotMatch(markdown, /0\.0s/);
+    assert.match(markdown, /\| Median latency \| 4ms, range 4ms–7ms \| 900ms, range 900ms–950ms \|/);
+  });
+});

@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { adapterMetrics } from "../harness/adapter-metrics.ts";
 import { parseRunsFile } from "../harness/ingest.ts";
 import { chatCompletion, chatCompletionsUrl, type ChatTurn } from "./chat.ts";
-import { parseRecordSpec, record, recordRun, type CompleteFn, type RecordSpec } from "./record.ts";
+import { endpointFailures, parseRecordSpec, record, recordRun, type CompleteFn, type RecordSpec } from "./record.ts";
 
 const example = JSON.parse(readFileSync(new URL("../../../examples/record-spec.json", import.meta.url), "utf8"));
 
@@ -144,6 +144,34 @@ describe("record", () => {
     assert.deepEqual(base.hallucination, { runs: 6, hallucinated: 6, judged: 6, rate: 1 });
     assert.equal(adapter.hallucination.rate, 0);
     assert.deepEqual(adapter.recovery, { opportunities: 2, recovered: 2, rate: 1 });
+  });
+});
+
+describe("endpoint failures", () => {
+  it("are counted per harness and diagnosed as the environment, not the model", async () => {
+    const answers: CompleteFn = async ({ messages, tools }) => {
+      const last = messages[messages.length - 1];
+      if (last.role === "user") {
+        const tool = tools[0];
+        return turn(null, [call(tool.name, Object.fromEntries(tool.parameters.required.map((key) => [key, "v"])))]);
+      }
+      return turn("18 °C");
+    };
+    const down: CompleteFn = async () => Promise.reject(new Error("Could not reach http://127.0.0.1:9/v1."));
+    const runs = await record(spec(), {
+      trials: 1,
+      concurrency: 2,
+      complete: (harness) => (harness.id === "base" ? down : answers),
+      createdAt: "2026-12-05T00:00:00.000Z",
+    });
+    assert.deepEqual(endpointFailures(runs.runs), [
+      { harness: "base", failed: 3, total: 3, firstError: "Could not reach http://127.0.0.1:9/v1." },
+    ]);
+    const parsed = parseRunsFile(runs, "2026-12-05T00:00:00.000Z");
+    if ("error" in parsed) assert.fail(parsed.error);
+    const baseRuns = parsed.experiment.runs.filter((run) => run.harnessVersionId === parsed.experiment.versionIds[0]);
+    assert.equal(baseRuns.length, 3);
+    for (const run of baseRuns) assert.equal(run.diagnosis?.category, "sandbox_environment", run.diagnosis?.summary);
   });
 });
 
