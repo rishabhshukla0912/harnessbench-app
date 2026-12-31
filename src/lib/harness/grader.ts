@@ -11,6 +11,8 @@ export type Observed = {
   patchApplied: boolean | null;
   testsPassed: boolean | null;
   testsRan: boolean;
+  /** Imported runs: the runs file reported the independent tests' outcome, separately from the trace. */
+  testsOutcomeReported?: boolean;
   commandFinished: boolean | null;
   answer: string | null;
   /** Pass or fail from an external scorer, by scorer name. Null when none were reported. */
@@ -48,7 +50,11 @@ export function gradeCheck(check: GraderCheck, observed: Observed): Assertion {
         "Independent tests",
         observed.testsPassed,
         "Hidden tests passed and a report was kept.",
-        observed.testsRan ? "Tests ran and did not stay green with a required report." : "No independent test run is in the trace.",
+        observed.testsRan
+          ? "Tests ran and did not stay green with a required report."
+          : observed.testsOutcomeReported
+            ? "The runs file reports that the independent tests failed. No test run is in the trace."
+            : "No independent test run is in the trace.",
       );
     case "patch_applied":
       return flag("Patch applied", observed.patchApplied, "A write landed in the workspace.", "No patch was applied.");
