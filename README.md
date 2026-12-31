@@ -128,6 +128,38 @@ A file holds up to 10,000 tasks, 200,000 runs and 10,000 events per run. The web
 - When no rule matches, the diagnosis says the evidence is not enough.
 - The importer rejects a file unless every task has the same number of runs on every harness. Otherwise the columns would not be comparable.
 
+### From your own agent loop (recorder)
+
+[`src/lib/recorder/recorder.ts`](src/lib/recorder/recorder.ts) writes the runs file for you. It has no imports, so copy it into your project. Wrap each attempt in `recorder.run` and each tool call in `run.tool`:
+
+```ts
+const recorder = createRecorder({ name, tasks, harnesses }); // as in the file format above
+
+await recorder.run({
+  task: "refund-window",
+  harness: "v2",
+  agent: async (run) => {
+    run.modelCall({ promptTokens: 200, completionTokens: 20, costUsd: 0.001 });
+    const page = await run.tool("search", { q: "refund policy" }, () => search("refund policy"));
+    run.claim();
+    return answerFrom(page);
+  },
+  grade: async ({ result }) => ({ answer: result, testsPassed: await runHiddenTests() }),
+});
+
+writeFileSync("runs.json", JSON.stringify(recorder.runsFile()));
+```
+
+- `run.tool` returns what the tool returns and rethrows what it throws, so your retry logic does not change. For tools that return errors, pass a fourth argument that reads the failure from the result. `run.toolCall(name, args)` does the same in two steps, with `.ok()` and `.fail(error, kind)`.
+- `grade` reads the environment after the agent stops, also when it threw, and its time is not counted. Without it, a string the agent returns becomes the answer. If `grade` throws, the attempt is not kept.
+- An error gets an `errorKind` from its own `errorKind`, name, code or HTTP status, never from its message. Throw `ToolError(message, kind)` to set it. Use `run.error("Stopped after 20 turns", "step_limit")` for limits.
+- Call `run.claim()` when the agent says it is done and `run.verification(passed)` when it runs tests. The diagnosis needs both to say that it finished after red tests.
+- If any model call leaves out tokens or cost, that total reads as *not reported* for the run.
+- Tool arguments and error messages are written to the file. Tool results are not. Pass arguments without secrets.
+- To record the baseline and the candidate from different branches, save each with `runsFile({ partial: true })` and join them with `mergeRunsFiles([baseline, candidate])`.
+
+`npm run example:recorder -- runs.json` runs [a small offline example](examples/record-own-agent.ts).
+
 ### From a model endpoint (`record`)
 
 To compare two models or adapters on tool-calling tasks without writing a recorder, describe the tasks and one OpenAI-compatible endpoint per harness in a spec file, and let `record` run them:
