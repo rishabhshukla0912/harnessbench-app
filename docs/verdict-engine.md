@@ -4,7 +4,7 @@ The verdict engine is the one statistics core for HarnessBench and the repos tha
 
 The app's pages and exports call it through `src/lib/harness/metrics.ts`. Other programs can call it two ways:
 
-1. **JSON CLI** (`src/cli/verdict.ts`). Works from a checkout with Node 22.12 or later. Nothing is published to npm.
+1. **JSON CLI** (`src/cli/verdict.ts`). Works from a checkout with Node 22.12 or later, or from npm as `harnessbench-verdict` (Node 22 or later), which also ships the engine as a JavaScript import.
 2. **TypeScript import** of `src/lib/verdict/index.ts`, for projects that compile TypeScript. Node will not strip types inside `node_modules`, so copy the folder at a pinned commit rather than installing this repo as a dependency.
 
 ## What it computes

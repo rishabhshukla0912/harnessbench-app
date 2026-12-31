@@ -1,6 +1,6 @@
 # Releasing harnessbench-verdict
 
-Nothing here has been published yet. Publishing is the owner's call.
+1.1.0 was the first npm release. Publishing is the owner's call.
 
 1. Make sure `ENGINE_VERSION` in `src/lib/verdict/verdict.ts`, `version` in `packages/verdict/package.json`, and the top entry of `CHANGELOG.md` agree. Bump all three together whenever an output number can change for the same input and seed.
 2. From the repository root:
