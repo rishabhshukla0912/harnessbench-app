@@ -88,7 +88,7 @@ export function minimumDisagreements(alpha = ALPHA): number {
   return 64;
 }
 
-/** Wilson score interval for a pass rate over independent attempts. Kept for one attempt per task. */
+/** Wilson score interval for a pass rate over independent attempts. Still exported; the verdict engine reports task-level bootstrap intervals instead. */
 export function wilson(successes: number, n: number, z = 1.959964): { low: number; high: number } {
   if (n <= 0) return { low: 0, high: 1 };
   const p = successes / n;

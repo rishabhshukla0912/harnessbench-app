@@ -137,6 +137,34 @@ describe("grading", () => {
     assert.deepEqual(run.diagnosis?.evidenceIds, []);
   });
 
+  it("says independent tests failed without claiming a test run when the trace has none", () => {
+    const check: GraderCheck[] = [{ type: "tests_passed" }];
+    const claim: Run["events"] = [{ type: "claim", t: 5 }];
+    const noTrace = first(file(check, pair(claim, { testsPassed: false })));
+    assert.equal(noTrace.status, "failed");
+    assert.deepEqual(noTrace.evaluation.assertions[0], {
+      name: "Independent tests",
+      passed: false,
+      detail: "The runs file reports that the independent tests failed. No test run is in the trace.",
+    });
+    assert.equal(noTrace.diagnosis?.summary, "The agent declared success with no test run in the trace.");
+
+    for (const passed of [false, true]) {
+      const withTrace = first(
+        file(check, pair([{ type: "verification", t: 1, passed }, ...claim], { testsPassed: false })),
+      );
+      assert.equal(withTrace.status, "failed");
+      assert.equal(
+        withTrace.evaluation.assertions[0].detail,
+        "Tests ran and did not stay green with a required report.",
+      );
+    }
+
+    const passed = first(file(check, pair(claim, { testsPassed: true })));
+    assert.equal(passed.status, "passed");
+    assert.equal(passed.evaluation.assertions[0].detail, "Hidden tests passed and a report was kept.");
+  });
+
   it("derives a killed command only from a timeout that never recovered", () => {
     const check: GraderCheck[] = [{ type: "command_finished" }];
     const killed = first(

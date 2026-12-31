@@ -139,7 +139,7 @@ Every `interval`, `difference` and `relativeGain` has `{ estimate, low, high, le
 | `passAtK` | `(n, c, k) => number` | Unbiased pass@k, 1 − C(n−c, k)/C(n, k). |
 | `meanPassAtK` | `(tasks: {n, c}[], k) => number \| null` | Mean over tasks with at least k samples. |
 | `createRng` | `(seed) => Rng` | xoshiro128** with a splitmix32-style seeder. |
-| `wilson` | `(successes, n, z?) => {low, high}` | Kept for one attempt per task. Not used for repeats. |
+| `wilson` | `(successes, n, z?) => {low, high}` | Still exported and tested. The engine does not use it: every interval it reports is a task-level bootstrap, with or without repeats. |
 
 Bootstrap options: `{ resamples?: number (≥ 2000), seed?: number, level?: number, method?: "expanded-percentile" | "percentile" }`.
 

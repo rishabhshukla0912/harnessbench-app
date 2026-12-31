@@ -463,7 +463,9 @@ function observe(run: ParsedRun, steps: Step[]): Observed {
     cited: outcome.citations ? outcome.citations.length > 0 : null,
     patchApplied: outcome.patchApplied ?? null,
     testsPassed: outcome.testsPassed ?? null,
-    testsRan: outcome.testsPassed !== undefined || steps.some((step) => step.source.type === "verification"),
+    // A reported independent test result does not mean the agent ran tests in its trace.
+    testsRan: steps.some((step) => step.source.type === "verification"),
+    testsOutcomeReported: outcome.testsPassed !== undefined,
     commandFinished: outcome.commandFinished ?? (killed ? false : null),
     answer: outcome.answer ?? null,
     scores: outcome.scores ?? null,
